@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #fafafa;
+  --surface: #ffffff;
+  --border-hairline: #e4e4e7;
+  --ink-primary: #09090b;
+  --ink-muted: #71717a;
+  --accent-primary: #18181b;
+  --accent-focus: #2563eb;
+  --status-pass-fg: #059669;
+  --status-pass-bg: #ecfdf5;
+  --status-verify-fg: #d97706;
+  --status-verify-bg: #fffbeb;
+  --status-reject-fg: #dc2626;
+  --status-reject-bg: #fef2f2;
+}
+
+.dark {
+  --canvas: #09090b;
+  --surface: #111113;
+  --border-hairline: #27272a;
+  --ink-primary: #fafafa;
+  --ink-muted: #a1a1aa;
+  --accent-primary: #fafafa;
+  --accent-focus: #3b82f6;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-border-hairline: var(--border-hairline);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-focus: var(--accent-focus);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
