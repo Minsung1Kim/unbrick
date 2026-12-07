@@ -6,11 +6,16 @@ import {
   Layers,
   ListFilter,
   LogOut,
-  SlidersHorizontal,
   Wrench,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { DEMO_COOKIE_NAME } from '@/lib/types/domain';
+import {
+  USER_SETTINGS_SELECT,
+  mapUserSettingsRow,
+  type UserSettingsRow,
+} from '@/lib/economics/settings';
+import { DEMO_COOKIE_NAME, DEMO_USER_ID } from '@/lib/types/domain';
+import { GuardrailsDrawer } from '@/components/economics/guardrails-drawer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -37,6 +42,18 @@ export default async function AppLayout({
   if (!user && !isDemoMode) {
     redirect('/login');
   }
+
+  const targetUserId = user?.id ?? DEMO_USER_ID;
+  const { data: settingsRow } = await supabase
+    .from('user_settings')
+    .select(USER_SETTINGS_SELECT)
+    .eq('user_id', targetUserId)
+    .maybeSingle();
+
+  const initialSettings = mapUserSettingsRow(
+    settingsRow as Partial<UserSettingsRow> | null,
+    targetUserId,
+  );
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink-primary">
@@ -113,10 +130,10 @@ export default async function AppLayout({
             {isDemoMode && (
               <Badge variant="verify">Recruiter Demo Mode · Read-Only</Badge>
             )}
-            <Button variant="outline" size="sm" disabled>
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Guardrails
-            </Button>
+            <GuardrailsDrawer
+              initialSettings={initialSettings}
+              isDemoMode={isDemoMode}
+            />
           </div>
         </header>
 

@@ -63,6 +63,7 @@ export interface UserGuardrailSettings {
   swappaPpFixed: number; // Default: 0.49
   estBuyerSalesTaxRate: number; // Default: 0.075
   minHourlyRateTarget: number; // Default: 35.00
+  zipCode?: string; // Default: '90620'
 }
 
 export interface IfixitToolRef {
