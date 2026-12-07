@@ -382,6 +382,7 @@ export async function getOrFetchSoldComps(
 
   const response = await fetch(url, {
     method: 'GET',
+    signal: AbortSignal.timeout(15000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
     },

@@ -22,7 +22,7 @@ interface DealsFeedClientProps {
 type StatusFilter = 'all' | 'buy' | 'verify' | 'reject';
 
 function getVerdict(status: string): {
-  bucket: Exclude<StatusFilter, 'all'>;
+  bucket: Exclude<StatusFilter, 'all'> | 'ingested';
   label: 'BUY' | 'VERIFY' | 'REJECT' | 'INGESTED';
   variant: 'pass' | 'verify' | 'reject' | 'default';
 } {
@@ -35,7 +35,7 @@ function getVerdict(status: string): {
   if (status === 'stage2_rejected' || status === 'stage1_rejected') {
     return { bucket: 'reject', label: 'REJECT', variant: 'reject' };
   }
-  return { bucket: 'reject', label: 'INGESTED', variant: 'default' };
+  return { bucket: 'ingested', label: 'INGESTED', variant: 'default' };
 }
 
 function formatMoney(value: number): string {
@@ -73,7 +73,7 @@ export function DealsFeedClient({
       const verdict = getVerdict(row.listing.status);
       if (verdict.bucket === 'buy') buy += 1;
       else if (verdict.bucket === 'verify') verify += 1;
-      else reject += 1;
+      else if (verdict.bucket === 'reject') reject += 1;
 
       if (row.valuation && row.valuation.expectedProfitEv > 0) {
         positiveEv += 1;

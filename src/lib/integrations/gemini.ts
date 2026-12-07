@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Part } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, type Part } from '@google/genai';
 import { z } from 'zod';
 import type { DeviceCategory } from '../types/domain';
 
@@ -9,8 +9,15 @@ if (typeof window !== 'undefined') {
 }
 
 export const GEMINI_STAGE2_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_STAGE2_FALLBACK_MODELS = [
+  GEMINI_STAGE2_MODEL,
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash',
+] as const;
 const MAX_TRIAGE_IMAGES = 3;
 const IMAGE_FETCH_TIMEOUT_MS = 5000;
+const GEMINI_REQUEST_TIMEOUT_MS = 15000;
 
 export const PREDICTED_FAULT_CODES = [
   'cracked_screen',
@@ -277,9 +284,29 @@ function buildUserPrompt(input: TriageListingInput): string {
     .join('\n');
 }
 
+function isTransientGeminiAvailabilityError(error: unknown): boolean {
+  if (
+    error instanceof Error &&
+    (error.name === 'AbortError' || error.name === 'TimeoutError')
+  ) {
+    return true;
+  }
+  const message =
+    error instanceof Error ? error.message : JSON.stringify(error ?? '');
+  return (
+    message.includes('"code":503') ||
+    message.includes('"code":429') ||
+    message.includes('UNAVAILABLE') ||
+    message.includes('RESOURCE_EXHAUSTED') ||
+    message.includes('AbortError') ||
+    message.includes('TimeoutError')
+  );
+}
+
 /**
  * Runs Stage 2 multimodal hardware triage using Gemini 3.5 Flash-Lite
- * with text part placed strictly before up to 3 image inlineData parts.
+ * (with automatic 503/429 fallback to 3.1-flash-lite / 3.5-flash),
+ * placing the text part strictly before up to 3 image inlineData parts.
  */
 export async function triageListingWithGemini(
   input: TriageListingInput,
@@ -299,16 +326,40 @@ export async function triageListingWithGemini(
     ...imageParts,
   ];
 
-  const response = await client.models.generateContent({
-    model: GEMINI_STAGE2_MODEL,
-    contents,
-    config: {
-      systemInstruction: STAGE2_SYSTEM_INSTRUCTION,
-      thinkingConfig: { thinkingBudget: 0 },
-      responseMimeType: 'application/json',
-      responseJsonSchema: STAGE2_RESPONSE_JSON_SCHEMA,
-    },
-  });
+  let response: Awaited<ReturnType<typeof client.models.generateContent>> | null =
+    null;
+  let usedModel: string = GEMINI_STAGE2_MODEL;
+  let lastError: unknown;
+
+  for (const model of GEMINI_STAGE2_FALLBACK_MODELS) {
+    try {
+      response = await client.models.generateContent({
+        model,
+        contents,
+        config: {
+          abortSignal: AbortSignal.timeout(GEMINI_REQUEST_TIMEOUT_MS),
+          systemInstruction: STAGE2_SYSTEM_INSTRUCTION,
+          // Gemini 3.x uses thinkingLevel: MINIMAL instead of thinkingBudget: 0 (which triggers 400 INVALID_ARGUMENT).
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          responseMimeType: 'application/json',
+          responseJsonSchema: STAGE2_RESPONSE_JSON_SCHEMA,
+        },
+      });
+      usedModel = model;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (!isTransientGeminiAvailabilityError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  if (!response) {
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('All Gemini Stage 2 models are temporarily unavailable.');
+  }
 
   const text = response.text?.trim();
   if (!text) {
@@ -328,7 +379,7 @@ export async function triageListingWithGemini(
 
   return {
     diagnosis,
-    llmModelId: GEMINI_STAGE2_MODEL,
+    llmModelId: usedModel,
     rawJson: diagnosis,
     imagesAttached: imageParts.length,
   };

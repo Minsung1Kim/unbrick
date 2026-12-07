@@ -6,6 +6,90 @@ const IFIXIT_API_BASE = 'https://www.ifixit.com/api/2.0';
 const IFIXIT_TOOLS_FALLBACK_URL = 'https://www.ifixit.com/Tools';
 const IFIXIT_PARTS_FALLBACK_URL = 'https://www.ifixit.com/Parts';
 const IFIXIT_CACHE_TTL_DAYS = 30;
+const IFIXIT_REQUEST_TIMEOUT_MS = 12000;
+
+const IFIXIT_NOISE_WORDS = new Set([
+  'replacement',
+  'replace',
+  'repair',
+  'teardown',
+  'fix',
+  'assembly',
+  'screen',
+  'lcd',
+  'display',
+  'battery',
+  'fan',
+  'fans',
+  'cooling',
+  'fuse',
+  'main',
+  'port',
+  'hdmi',
+  'door',
+  'contacts',
+  'body',
+  'charger',
+  'thermal',
+  'paste',
+]);
+
+const IFIXIT_BRAND_PREFIXES = new Set([
+  'lenovo',
+  'asus',
+  'sony',
+  'apple',
+  'denon',
+  'evga',
+  'msi',
+  'gigabyte',
+  'dell',
+  'hp',
+  'nintendo',
+  'microsoft',
+]);
+
+/**
+ * Generates up to 3 progressively broader search queries because iFixit's
+ * `/api/2.0/search` endpoint uses strict token matching and often returns
+ * 0 hits for full SKU + repair-action phrases.
+ */
+export function buildIfixitSearchCandidates(query: string): string[] {
+  const exact = query.trim().replace(/\s+/g, ' ');
+  if (!exact) return [];
+
+  const candidates = new Set<string>([exact]);
+  const tokens = exact.split(' ');
+
+  const withoutActions = tokens.filter(
+    (token) => !IFIXIT_NOISE_WORDS.has(token.toLowerCase()),
+  );
+  if (withoutActions.length >= 2) {
+    candidates.add(withoutActions.join(' '));
+  }
+
+  const coreTokens = withoutActions.filter((token, idx) => {
+    const lower = token.toLowerCase();
+    if (idx === 0 && IFIXIT_BRAND_PREFIXES.has(lower)) return false;
+    if (/^\d+(gb|tb|ch|w)$/i.test(lower)) return false;
+    if (lower === 'gen') return false;
+    if (idx > 0 && withoutActions[idx - 1]?.toLowerCase() === 'gen') {
+      return false;
+    }
+    return true;
+  });
+
+  if (coreTokens.length < tokens.length) {
+    if (coreTokens.length >= 2) {
+      candidates.add(coreTokens.join(' '));
+    }
+    if (coreTokens.length > 2) {
+      candidates.add(coreTokens.slice(-2).join(' '));
+    }
+  }
+
+  return Array.from(candidates).slice(0, 3);
+}
 
 /**
  * iFixit ToS Compliance Notice:
@@ -220,35 +304,45 @@ export async function getOrFetchIfixitGuide(
     Authorization: `Bearer ${apiKey}`,
   };
 
-  // Pass 1: Guide Discovery (mandatory filter=guide)
-  const searchUrl = `${IFIXIT_API_BASE}/search/${encodeURIComponent(
-    normalizedQuery,
-  )}?filter=guide&limit=5`;
+  // Pass 1: Guide Discovery (mandatory filter=guide, progressive broadening up to 3 tries)
+  const searchCandidates = buildIfixitSearchCandidates(normalizedQuery);
+  let targetGuideId: number | null = null;
 
-  const searchResponse = await fetch(searchUrl, {
-    method: 'GET',
-    headers: authHeaders,
-  });
+  for (const candidateQuery of searchCandidates) {
+    const searchUrl = `${IFIXIT_API_BASE}/search/${encodeURIComponent(
+      candidateQuery,
+    )}?filter=guide&limit=5`;
 
-  if (!searchResponse.ok) {
-    const errorText = await searchResponse.text().catch(() => '');
-    throw new Error(
-      `iFixit search request failed (${searchResponse.status}): ${errorText || searchResponse.statusText}`,
-    );
+    const searchResponse = await fetch(searchUrl, {
+      method: 'GET',
+      signal: AbortSignal.timeout(IFIXIT_REQUEST_TIMEOUT_MS),
+      headers: authHeaders,
+    });
+
+    if (!searchResponse.ok) {
+      const errorText = await searchResponse.text().catch(() => '');
+      throw new Error(
+        `iFixit search request failed (${searchResponse.status}): ${errorText || searchResponse.statusText}`,
+      );
+    }
+
+    const searchJson: unknown = await searchResponse.json();
+    const searchParsed = ifixitSearchResponseSchema.parse(searchJson);
+    if (searchParsed.results.length > 0) {
+      targetGuideId = searchParsed.results[0].guideid;
+      break;
+    }
   }
 
-  const searchJson: unknown = await searchResponse.json();
-  const searchParsed = ifixitSearchResponseSchema.parse(searchJson);
-  if (searchParsed.results.length === 0) {
+  if (targetGuideId === null) {
     return null;
   }
-
-  const targetGuideId = searchParsed.results[0].guideid;
 
   // Pass 2: Guide Hydration
   const guideUrl = `${IFIXIT_API_BASE}/guides/${targetGuideId}`;
   const guideResponse = await fetch(guideUrl, {
     method: 'GET',
+    signal: AbortSignal.timeout(IFIXIT_REQUEST_TIMEOUT_MS),
     headers: authHeaders,
   });
 

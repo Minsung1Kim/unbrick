@@ -56,6 +56,7 @@ export async function getEbayAccessToken(): Promise<string> {
 
   const response = await fetch(EBAY_OAUTH_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(15000),
     headers: {
       Authorization: `Basic ${basicAuth}`,
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -258,6 +259,7 @@ export async function searchEbayWatchlist(
 
   const response = await fetch(searchUrl.toString(), {
     method: 'GET',
+    signal: AbortSignal.timeout(15000),
     headers: {
       Authorization: `Bearer ${token}`,
       'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US',
@@ -399,6 +401,7 @@ export async function getEbayItemDetail(
 
   const response = await fetch(detailUrl, {
     method: 'GET',
+    signal: AbortSignal.timeout(15000),
     headers: {
       Authorization: `Bearer ${token}`,
       'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US',

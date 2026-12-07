@@ -24,7 +24,10 @@ import {
   getOrFetchSoldComps,
   resetSoldCompsQuotaState,
 } from '../soldcomps';
-import { getOrFetchIfixitGuide } from '../ifixit';
+import {
+  buildIfixitSearchCandidates,
+  getOrFetchIfixitGuide,
+} from '../ifixit';
 
 function jsonResponse(
   body: unknown,
@@ -632,6 +635,68 @@ describe('Day 3 Integrations', () => {
       const guide = await getOrFetchIfixitGuide('Obscure Unknown Device XYZ');
       expect(guide).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('broadens long Gemini iFixit queries progressively until guides match', async () => {
+      const candidates = buildIfixitSearchCandidates(
+        'Lenovo ThinkPad T14 Gen 2 Screen Replacement',
+      );
+      expect(candidates).toEqual([
+        'Lenovo ThinkPad T14 Gen 2 Screen Replacement',
+        'Lenovo ThinkPad T14 Gen 2',
+        'ThinkPad T14',
+      ]);
+      expect(
+        buildIfixitSearchCandidates('ASUS ROG Strix RTX 3080 Fan Replacement'),
+      ).toEqual([
+        'ASUS ROG Strix RTX 3080 Fan Replacement',
+        'ASUS ROG Strix RTX 3080',
+        'ROG Strix RTX 3080',
+      ]);
+
+      const upsertMock = vi.fn().mockResolvedValue({ error: null });
+      mockFrom.mockReturnValue({
+        select: () => ({
+          eq: () => ({
+            gt: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+        upsert: upsertMock,
+      });
+
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ results: [] }))
+        .mockResolvedValueOnce(jsonResponse({ results: [] }))
+        .mockResolvedValueOnce(
+          jsonResponse({ results: [{ guideid: 200043, title: 'ThinkPad T14' }] }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({
+            guideid: 200043,
+            title: 'Lenovo ThinkPad T14 Display Replacement',
+            category: 'Lenovo ThinkPad T14',
+            difficulty: 'Moderate',
+            time_required_max: 1800,
+            url: 'https://www.ifixit.com/Guide/Lenovo+ThinkPad+T14+Display/200043',
+            tools: [{ text: 'Phillips #0 Screwdriver', url: null }],
+            parts: [],
+            steps: [],
+          }),
+        );
+
+      const guide = await getOrFetchIfixitGuide(
+        'Lenovo ThinkPad T14 Gen 2 Screen Replacement',
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(guide?.guideId).toBe(200043);
+      expect(guide?.tools[0].url).toBe('https://www.ifixit.com/Tools');
     });
   });
 });
