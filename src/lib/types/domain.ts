@@ -115,7 +115,15 @@ export interface DealFeedRow {
     workingMedianPrice: number;
     predictedExitPrice: number;
     pFixCalibrated: number;
+    targetChannel?: ExitChannel;
+    estChannelFee?: number;
+    estOutboundShipping?: number;
+    netPayoutWorking?: number;
     salvageNetFloor: number;
+    totalAcquisitionCost?: number;
+    totalFixCost?: number;
+    profitIfFixed?: number;
+    profitIfFailed?: number;
     expectedProfitEv: number;
     maxSafeBid: number;
     bindingConstraint: 'budget' | 'cost_ratio' | 'salvage_floor' | 'min_ev';

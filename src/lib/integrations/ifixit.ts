@@ -201,6 +201,8 @@ export async function getOrFetchIfixitGuide(
     )
     .eq('device_query', normalizedQuery)
     .gt('expires_at', nowIso)
+    .order('fetched_at', { ascending: false })
+    .limit(1)
     .maybeSingle();
 
   if (cacheError) {
