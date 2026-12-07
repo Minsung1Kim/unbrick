@@ -1,5 +1,10 @@
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import {
+  USER_SETTINGS_SELECT,
+  mapUserSettingsRow,
+  type UserSettingsRow,
+} from '@/lib/economics/settings';
 import { DEMO_COOKIE_NAME, DEMO_USER_ID } from '@/lib/types/domain';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -14,15 +19,18 @@ export default async function DealsPage() {
   const isDemoMode = !user && cookieStore.get(DEMO_COOKIE_NAME)?.value === '1';
   const targetUserId = user?.id ?? (isDemoMode ? DEMO_USER_ID : null);
 
-  const { data: settings } = targetUserId
+  const { data: settingsRow } = targetUserId
     ? await supabase
         .from('user_settings')
-        .select(
-          'max_buy_in_budget, max_total_cost_ratio, min_expected_profit_ev, min_hourly_rate_target, target_exit_channel, zip_code',
-        )
+        .select(USER_SETTINGS_SELECT)
         .eq('user_id', targetUserId)
         .maybeSingle()
     : { data: null };
+
+  const settings = mapUserSettingsRow(
+    settingsRow as Partial<UserSettingsRow> | null,
+    targetUserId ?? DEMO_USER_ID,
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -32,7 +40,12 @@ export default async function DealsPage() {
             Deal Feed
           </h1>
           <p className="text-[13px] text-ink-muted">
-            Day 1 foundation active. Supabase RLS and profile guardrails loaded.
+            Day 2 unit-economics engine active. Salvage floor{' '}
+            {settings.enforceSalvageFloor ? 'enforced' : 'disabled'} · min{' '}
+            <span className="font-mono tabular-nums">
+              ${settings.minHourlyRateTarget.toFixed(0)}/hr
+            </span>
+            .
           </p>
         </div>
         <Badge variant={isDemoMode ? 'verify' : 'pass'}>
@@ -46,7 +59,7 @@ export default async function DealsPage() {
             Max Buy-In Budget
           </div>
           <div className="font-mono text-lg font-semibold tabular-nums">
-            ${Number(settings?.max_buy_in_budget ?? 200).toFixed(2)}
+            ${settings.maxBuyInBudget.toFixed(2)}
           </div>
         </Card>
         <Card className="p-4 space-y-1">
@@ -54,7 +67,7 @@ export default async function DealsPage() {
             Max Cost Ratio
           </div>
           <div className="font-mono text-lg font-semibold tabular-nums">
-            {(Number(settings?.max_total_cost_ratio ?? 0.4) * 100).toFixed(0)}%
+            {(settings.maxTotalCostRatio * 100).toFixed(0)}%
           </div>
         </Card>
         <Card className="p-4 space-y-1">
@@ -62,7 +75,7 @@ export default async function DealsPage() {
             Min +EV Floor
           </div>
           <div className="font-mono text-lg font-semibold tabular-nums">
-            +${Number(settings?.min_expected_profit_ev ?? 45).toFixed(2)}
+            +${settings.minExpectedProfitEv.toFixed(2)}
           </div>
         </Card>
         <Card className="p-4 space-y-1">
@@ -70,8 +83,7 @@ export default async function DealsPage() {
             Target Exit / ZIP
           </div>
           <div className="font-mono text-lg font-semibold tabular-nums">
-            {settings?.target_exit_channel ?? 'ebay'} ·{' '}
-            {settings?.zip_code ?? '90620'}
+            {settings.targetExitChannel} · {settings.zipCode ?? '90620'}
           </div>
         </Card>
       </div>
