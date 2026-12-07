@@ -14,6 +14,12 @@ const { mockGenerateContent, mockGoogleGenAI } = vi.hoisted(() => {
 
 vi.mock('@google/genai', () => ({
   GoogleGenAI: mockGoogleGenAI,
+  ThinkingLevel: {
+    MINIMAL: 'MINIMAL',
+    LOW: 'LOW',
+    MEDIUM: 'MEDIUM',
+    HIGH: 'HIGH',
+  },
 }));
 
 import {
@@ -71,7 +77,7 @@ describe('Stage 2 Gemini Multimodal Triage', () => {
     process.env = { ...originalEnv };
   });
 
-  it('calls gemini-3.5-flash-lite with thinkingBudget 0, caps images at 3, places text first, and Zod-validates output', async () => {
+  it('calls gemini-3.5-flash-lite with ThinkingLevel.MINIMAL, caps images at 3, places text first, and Zod-validates output', async () => {
     fetchMock.mockImplementation(
       async (url: string) =>
         new Response(Buffer.from(`img-bytes-${url}`), {
@@ -114,14 +120,14 @@ describe('Stage 2 Gemini Multimodal Triage', () => {
       contents: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }>;
       config: {
         systemInstruction: string;
-        thinkingConfig: { thinkingBudget: number };
+        thinkingConfig: { thinkingLevel: string };
         responseMimeType: string;
         responseJsonSchema: unknown;
       };
     };
 
     expect(callArg.model).toBe('gemini-3.5-flash-lite');
-    expect(callArg.config.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(callArg.config.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
     expect(callArg.config.responseMimeType).toBe('application/json');
     expect(callArg.config.responseJsonSchema).toBe(STAGE2_RESPONSE_JSON_SCHEMA);
     expect(callArg.config.systemInstruction).toBe(STAGE2_SYSTEM_INSTRUCTION);
@@ -185,5 +191,46 @@ describe('Stage 2 Gemini Multimodal Triage', () => {
         inboundShipping: 10,
       }),
     ).rejects.toThrow();
+  });
+
+  it('falls back to gemini-3.1-flash-lite or gemini-3.5-flash on transient 503 unavailability', async () => {
+    mockGenerateContent
+      .mockRejectedValueOnce(
+        new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'),
+      )
+      .mockRejectedValueOnce(
+        new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'),
+      )
+      .mockResolvedValueOnce({
+        text: makeValidDiagnosisJson(),
+      });
+
+    const result = await triageListingWithGemini({
+      title: 'ThinkPad T14 Gen 2',
+      askPrice: 68,
+      inboundShipping: 14,
+    });
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(3);
+    expect(result.llmModelId).toBe('gemini-3.1-flash-lite');
+  });
+
+  it('falls back cleanly when a Gemini model aborts on timeout', async () => {
+    const abortErr = new Error('This operation was aborted');
+    abortErr.name = 'AbortError';
+    mockGenerateContent
+      .mockRejectedValueOnce(abortErr)
+      .mockResolvedValueOnce({
+        text: makeValidDiagnosisJson(),
+      });
+
+    const result = await triageListingWithGemini({
+      title: 'ThinkPad T14 Gen 2',
+      askPrice: 68,
+      inboundShipping: 14,
+    });
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(result.llmModelId).toBe('gemini-3.6-flash');
   });
 });
