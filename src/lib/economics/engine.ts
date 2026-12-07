@@ -238,8 +238,10 @@ export function evaluateUnitEconomics(
     input.predictedExitPrice - rawChannelFee - estOutboundShipping;
 
   const salvageChannelFee =
-    0.136 * salvageGrossEst * (1 + settings.estBuyerSalesTaxRate) +
-    0.4 * salvageParcelCount;
+    salvageGrossEst > 0
+      ? 0.136 * salvageGrossEst * (1 + settings.estBuyerSalesTaxRate) +
+        0.4 * salvageParcelCount
+      : 0;
   const salvageNetFloor =
     salvageGrossEst - salvageChannelFee - salvageOutboundShipping;
 

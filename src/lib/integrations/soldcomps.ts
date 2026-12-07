@@ -325,7 +325,31 @@ export async function getOrFetchSoldComps(
     typeof cachedRow?.raw_comp_stats?.usageRemaining === 'number'
       ? cachedRow.raw_comp_stats.usageRemaining
       : null;
-  const trackedRemaining = latestQuotaState.usageRemaining ?? dbUsageRemaining;
+
+  let trackedRemaining = latestQuotaState.usageRemaining ?? dbUsageRemaining;
+
+  if (trackedRemaining === null && cachedRow === null) {
+    const { data: latestRow } = await supabase
+      .from('comp_cache')
+      .select('raw_comp_stats')
+      .order('fetched_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const latestStats = (
+      latestRow as { raw_comp_stats?: Record<string, unknown> | null } | null
+    )?.raw_comp_stats;
+    if (typeof latestStats?.usageRemaining === 'number') {
+      trackedRemaining = latestStats.usageRemaining;
+      latestQuotaState = {
+        usageRemaining: latestStats.usageRemaining,
+        usageReset:
+          typeof latestStats.usageReset === 'string'
+            ? latestStats.usageReset
+            : latestQuotaState.usageReset,
+      };
+    }
+  }
 
   if (
     trackedRemaining !== null &&

@@ -313,5 +313,26 @@ describe('Unit-Economics Engine', () => {
         predictedExitPrice: 190,
       });
     });
+
+    it('charges zero salvage channel fee when salvageGrossEst <= 0', () => {
+      const res = evaluateUnitEconomics(
+        {
+          category: 'phone_tablet',
+          askPrice: 20,
+          inboundShipping: 5,
+          estPartsCostTotal: 10,
+          estRepairHours: 1,
+          workingMedianPrice: 0,
+          predictedExitPrice: 0,
+          pFixCalibrated: 0.5,
+          partOutFloorEst: 0,
+          salvageOutboundShippingOverride: 0,
+        },
+        DEFAULT_GUARDRAIL_SETTINGS,
+      );
+
+      expect(res.salvageGrossEst).toBe(0);
+      expect(res.salvageNetFloor).toBe(0);
+    });
   });
 });

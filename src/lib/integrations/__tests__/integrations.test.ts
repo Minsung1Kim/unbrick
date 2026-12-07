@@ -356,6 +356,11 @@ describe('Day 3 Integrations', () => {
           eq: () => ({
             maybeSingle: async () => ({ data: null, error: null }),
           }),
+          order: () => ({
+            limit: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
+          }),
         }),
         upsert: upsertMock,
       });
@@ -454,6 +459,38 @@ describe('Day 3 Integrations', () => {
       expect(res.quotaExhausted).toBe(true);
       expect(res.data?.workingMedianPrice).toBe(320);
     });
+
+    it('checks most recent comp_cache row on cold-start cache miss and halts if usageRemaining <= 5', async () => {
+      mockFrom.mockReturnValue({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+          order: () => ({
+            limit: () => ({
+              maybeSingle: async () => ({
+                data: { raw_comp_stats: { usageRemaining: 3 } },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      });
+
+      const res = await getOrFetchSoldComps({
+        skuKey: 'console::sony_ps5_disc',
+        normalizedModel: 'PlayStation 5 Disc',
+        category: 'console',
+      });
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(res).toEqual({
+        source: 'none',
+        stale: false,
+        quotaExhausted: true,
+        data: null,
+      });
+    });
   });
 
   describe('iFixit API 2.0 client', () => {
@@ -463,7 +500,11 @@ describe('Day 3 Integrations', () => {
         select: () => ({
           eq: () => ({
             gt: () => ({
-              maybeSingle: async () => ({ data: null, error: null }),
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
             }),
           }),
         }),
@@ -576,7 +617,11 @@ describe('Day 3 Integrations', () => {
         select: () => ({
           eq: () => ({
             gt: () => ({
-              maybeSingle: async () => ({ data: null, error: null }),
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
             }),
           }),
         }),
