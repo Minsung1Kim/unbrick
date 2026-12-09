@@ -49,4 +49,5 @@ __pycache__/
 ml/data/
 ml/*.pt
 ml/*.bin
+ml/*.zip
 models/
