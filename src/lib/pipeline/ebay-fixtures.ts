@@ -1,7 +1,9 @@
 import type { NormalizedEbaySummary } from '../integrations/ebay';
-import type { DeviceCategory } from '../types/domain';
+import type { DeviceCategory, ListingSource } from '../types/domain';
 
 export interface PipelineListingCandidate extends NormalizedEbaySummary {
+  source?: ListingSource;
+  watchlistId?: string | null;
   category: DeviceCategory;
   descriptionText: string;
   returnsAccepted: boolean;

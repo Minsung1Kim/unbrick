@@ -54,6 +54,8 @@ interface RawDiagnosisJoin {
 interface RawValuationJoin {
   working_median_price: number | string;
   predicted_exit_price: number | string;
+  predicted_exit_p20: number | string | null;
+  predicted_exit_p80: number | string | null;
   p_fix_calibrated: number | string;
   target_channel: ExitChannel | null;
   est_channel_fee: number | string;
@@ -89,6 +91,61 @@ interface RawListingQueryRow {
   valuations: JoinedRow<RawValuationJoin>;
 }
 
+const LISTING_FEED_SELECT = `
+  id,
+  source,
+  source_url,
+  category,
+  title,
+  ask_price,
+  inbound_shipping,
+  buying_format,
+  image_urls,
+  status,
+  stage1_pass_prob,
+  ingested_at,
+  diagnoses (
+    normalized_model,
+    predicted_fault_code,
+    fault_summary,
+    repair_tier,
+    hard_disqualifiers,
+    visual_red_flags,
+    est_parts_cost_total,
+    est_repair_hours,
+    seller_questions,
+    ifixit_guide_cache (
+      guide_id,
+      title,
+      difficulty,
+      guide_url,
+      tools
+    )
+  ),
+  valuations (
+    working_median_price,
+    predicted_exit_price,
+    predicted_exit_p20,
+    predicted_exit_p80,
+    p_fix_calibrated,
+    target_channel,
+    est_channel_fee,
+    est_outbound_shipping,
+    net_payout_working,
+    salvage_net_floor,
+    total_acquisition_cost,
+    total_fix_cost,
+    profit_if_fixed,
+    profit_if_failed,
+    expected_profit_ev,
+    max_safe_bid,
+    binding_constraint,
+    effective_hourly_ev,
+    passes_all_guardrails,
+    failed_guardrails
+  )
+`;
+
 export default async function DealsPage() {
   const supabase = await createClient();
   const {
@@ -99,7 +156,11 @@ export default async function DealsPage() {
   const isDemoMode = !user && cookieStore.get(DEMO_COOKIE_NAME)?.value === '1';
   const targetUserId = user?.id ?? (isDemoMode ? DEMO_USER_ID : null);
 
-  const [{ data: settingsRow }, { data: listingRows }] = await Promise.all([
+  const [
+    { data: settingsRow },
+    { data: activeListingRows },
+    { data: closedListingRows },
+  ] = await Promise.all([
     targetUserId
       ? supabase
           .from('user_settings')
@@ -110,63 +171,26 @@ export default async function DealsPage() {
     targetUserId
       ? supabase
           .from('listings')
-          .select(
-            `
-            id,
-            source,
-            source_url,
-            category,
-            title,
-            ask_price,
-            inbound_shipping,
-            buying_format,
-            image_urls,
-            status,
-            stage1_pass_prob,
-            ingested_at,
-            diagnoses (
-              normalized_model,
-              predicted_fault_code,
-              fault_summary,
-              repair_tier,
-              hard_disqualifiers,
-              visual_red_flags,
-              est_parts_cost_total,
-              est_repair_hours,
-              seller_questions,
-              ifixit_guide_cache (
-                guide_id,
-                title,
-                difficulty,
-                guide_url,
-                tools
-              )
-            ),
-            valuations (
-              working_median_price,
-              predicted_exit_price,
-              p_fix_calibrated,
-              target_channel,
-              est_channel_fee,
-              est_outbound_shipping,
-              net_payout_working,
-              salvage_net_floor,
-              total_acquisition_cost,
-              total_fix_cost,
-              profit_if_fixed,
-              profit_if_failed,
-              expected_profit_ev,
-              max_safe_bid,
-              binding_constraint,
-              effective_hourly_ev,
-              passes_all_guardrails,
-              failed_guardrails
-            )
-          `,
-          )
+          .select(LISTING_FEED_SELECT)
           .eq('user_id', targetUserId)
+          .in('status', [
+            'buy_candidate',
+            'needs_verify',
+            'watching',
+            'purchased',
+            'ingested',
+          ])
           .order('ingested_at', { ascending: false })
           .limit(100)
+      : Promise.resolve({ data: [] }),
+    targetUserId
+      ? supabase
+          .from('listings')
+          .select(LISTING_FEED_SELECT)
+          .eq('user_id', targetUserId)
+          .in('status', ['stage2_rejected', 'stage1_rejected', 'archived'])
+          .order('ingested_at', { ascending: false })
+          .limit(50)
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -175,9 +199,19 @@ export default async function DealsPage() {
     targetUserId ?? DEMO_USER_ID,
   );
 
-  const deals: DealFeedRow[] = (
-    (listingRows ?? []) as unknown as RawListingQueryRow[]
-  ).map((row) => {
+  const seenIds = new Set<string>();
+  const combinedRows: RawListingQueryRow[] = [];
+  for (const row of [
+    ...((activeListingRows ?? []) as unknown as RawListingQueryRow[]),
+    ...((closedListingRows ?? []) as unknown as RawListingQueryRow[]),
+  ]) {
+    if (!seenIds.has(row.id)) {
+      seenIds.add(row.id);
+      combinedRows.push(row);
+    }
+  }
+
+  const deals: DealFeedRow[] = combinedRows.map((row) => {
     const diag = unwrapOne(row.diagnoses);
     const val = unwrapOne(row.valuations);
     const guide = diag ? unwrapOne(diag.ifixit_guide_cache) : null;
@@ -234,6 +268,16 @@ export default async function DealsPage() {
         ? {
             workingMedianPrice: Number(val.working_median_price),
             predictedExitPrice: Number(val.predicted_exit_price),
+            predictedExitP20:
+              val.predicted_exit_p20 !== null &&
+              val.predicted_exit_p20 !== undefined
+                ? Number(val.predicted_exit_p20)
+                : null,
+            predictedExitP80:
+              val.predicted_exit_p80 !== null &&
+              val.predicted_exit_p80 !== undefined
+                ? Number(val.predicted_exit_p80)
+                : null,
             pFixCalibrated: Number(val.p_fix_calibrated),
             targetChannel: val.target_channel ?? undefined,
             estChannelFee: Number(val.est_channel_fee),

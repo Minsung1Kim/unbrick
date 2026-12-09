@@ -114,6 +114,8 @@ export interface DealFeedRow {
   valuation: {
     workingMedianPrice: number;
     predictedExitPrice: number;
+    predictedExitP20?: number | null;
+    predictedExitP80?: number | null;
     pFixCalibrated: number;
     targetChannel?: ExitChannel;
     estChannelFee?: number;
