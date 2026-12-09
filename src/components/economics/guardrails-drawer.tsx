@@ -10,6 +10,7 @@ import {
 import { EXIT_CHANNEL_OPTIONS } from '@/lib/economics/settings';
 import type { ExitChannel, UserGuardrailSettings } from '@/lib/types/domain';
 import { saveGuardrailSettings } from '@/app/(app)/actions/settings';
+import { useGuardrailsContext } from '@/components/economics/guardrails-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -98,8 +99,12 @@ export function GuardrailsDrawer({
   isDemoMode,
 }: GuardrailsDrawerProps) {
   const router = useRouter();
+  const guardrailsCtx = useGuardrailsContext();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<UserGuardrailSettings>(initialSettings);
+  const [localDraft, setLocalDraft] =
+    useState<UserGuardrailSettings>(initialSettings);
+  const draft = guardrailsCtx?.settings ?? localDraft;
+  const savedBaseline = guardrailsCtx?.savedSettings ?? initialSettings;
   const [benchmark, setBenchmark] = useState<BenchmarkKey>('thinkpad');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -127,13 +132,16 @@ export function GuardrailsDrawer({
   ) {
     setErrorMessage(null);
     setSaveMessage(null);
-    setDraft((prev) => ({ ...prev, [key]: value }));
+    const next = { ...draft, [key]: value };
+    setLocalDraft(next);
+    guardrailsCtx?.setLiveSettings(next);
   }
 
   function handleReset() {
     setErrorMessage(null);
     setSaveMessage(null);
-    setDraft(initialSettings);
+    setLocalDraft(savedBaseline);
+    guardrailsCtx?.setLiveSettings(savedBaseline);
   }
 
   function handleSave() {
@@ -160,7 +168,8 @@ export function GuardrailsDrawer({
         return;
       }
 
-      setDraft(result.settings);
+      setLocalDraft(result.settings);
+      guardrailsCtx?.commitSavedSettings(result.settings);
       setSaveMessage('Guardrails saved to your operator profile.');
       router.refresh();
     });

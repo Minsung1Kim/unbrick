@@ -2,22 +2,37 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  Archive,
+  Bookmark,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
   ImageOff,
+  ShoppingBag,
   Wrench,
   X,
 } from 'lucide-react';
+import { updateListingStatusAction } from '@/app/(app)/actions/deals';
 import type { DealFeedRow } from '@/lib/types/domain';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+
+export interface EvaluatedDealRow extends DealFeedRow {
+  computedVerdict: {
+    bucket: 'buy' | 'verify' | 'watch' | 'purchased' | 'reject';
+    label: 'BUY' | 'VERIFY' | 'WATCH' | 'PURCHASED' | 'ARCHIVED' | 'REJECT' | 'INGESTED';
+    variant: 'pass' | 'verify' | 'reject' | 'default';
+  };
+}
 
 interface DealInspectorSheetProps {
-  deal: DealFeedRow | null;
+  deal: EvaluatedDealRow | null;
+  isDemoMode: boolean;
   onClose: () => void;
 }
 
@@ -59,25 +74,22 @@ function formatSignedMoney(value: number): string {
   return value < 0 ? `-$${abs}` : `+$${abs}`;
 }
 
-function getVerdictMeta(status: string): {
-  label: 'BUY' | 'VERIFY' | 'REJECT' | 'INGESTED';
-  variant: 'pass' | 'verify' | 'reject' | 'default';
-} {
-  if (status === 'buy_candidate') return { label: 'BUY', variant: 'pass' };
-  if (status === 'needs_verify') return { label: 'VERIFY', variant: 'verify' };
-  if (status === 'stage2_rejected' || status === 'stage1_rejected') {
-    return { label: 'REJECT', variant: 'reject' };
-  }
-  return { label: 'INGESTED', variant: 'default' };
-}
-
-export function DealInspectorSheet({ deal, onClose }: DealInspectorSheetProps) {
+export function DealInspectorSheet({
+  deal,
+  isDemoMode,
+  onClose,
+}: DealInspectorSheetProps) {
+  const router = useRouter();
   const [copiedIdx, setCopiedIdx] = useState<number | 'all' | null>(null);
+  const [statusFeedback, setStatusFeedback] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   if (!deal) return null;
 
-  const { listing, diagnosis, valuation } = deal;
-  const verdict = getVerdictMeta(listing.status);
+  const { listing, diagnosis, valuation, computedVerdict } = deal;
   const flaggedRedFlags = diagnosis
     ? RED_FLAG_LABELS.filter((item) => diagnosis.visualRedFlags[item.key])
     : [];
@@ -92,6 +104,32 @@ export function DealInspectorSheet({ deal, onClose }: DealInspectorSheetProps) {
     } catch {
       // Clipboard unavailable in restricted browser context.
     }
+  }
+
+  function handleLifecycle(nextStatus: 'watching' | 'purchased' | 'archived') {
+    if (isDemoMode || isPending) return;
+    setStatusFeedback(null);
+
+    startTransition(async () => {
+      const res = await updateListingStatusAction({
+        listingId: listing.id,
+        nextStatus,
+      });
+
+      if (!res.ok) {
+        setStatusFeedback({ kind: 'error', text: res.error });
+        return;
+      }
+
+      setStatusFeedback({
+        kind: 'ok',
+        text:
+          nextStatus === 'purchased'
+            ? 'Marked purchased & initialized Repair Bench record.'
+            : `Updated deal status to ${nextStatus}.`,
+      });
+      router.refresh();
+    });
   }
 
   return (
@@ -112,7 +150,9 @@ export function DealInspectorSheet({ deal, onClose }: DealInspectorSheetProps) {
         <div className="flex items-start justify-between gap-3 border-b border-[#E4E4E7] px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={verdict.variant}>{verdict.label}</Badge>
+              <Badge variant={computedVerdict.variant}>
+                {computedVerdict.label}
+              </Badge>
               <span className="font-mono text-[11px] uppercase text-[#71717A]">
                 {listing.category} · {listing.source}
               </span>
@@ -298,6 +338,15 @@ export function DealInspectorSheet({ deal, onClose }: DealInspectorSheetProps) {
                       Exit {formatMoney(valuation.predictedExitPrice)} · Med{' '}
                       {formatMoney(valuation.workingMedianPrice)}
                     </div>
+                    {valuation.predictedExitP20 !== null &&
+                      valuation.predictedExitP20 !== undefined &&
+                      valuation.predictedExitP80 !== null &&
+                      valuation.predictedExitP80 !== undefined && (
+                        <div className="font-mono text-[10px] text-[#71717A] tabular-nums">
+                          P20–P80 {formatMoney(valuation.predictedExitP20)}–
+                          {formatMoney(valuation.predictedExitP80)}
+                        </div>
+                      )}
                   </div>
 
                   <div className="rounded-md border border-[#E4E4E7] px-2.5 py-2">
@@ -313,6 +362,11 @@ export function DealInspectorSheet({ deal, onClose }: DealInspectorSheetProps) {
                     <div className="font-mono text-[10px] text-[#71717A] tabular-nums">
                       Salvage Floor {formatMoney(valuation.salvageNetFloor)}
                     </div>
+                    {valuation.targetChannel && (
+                      <div className="font-mono text-[10px] text-[#71717A]">
+                        Channel: {valuation.targetChannel}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -453,6 +507,62 @@ export function DealInspectorSheet({ deal, onClose }: DealInspectorSheetProps) {
               </p>
             )}
           </section>
+        </div>
+
+        {/* Footer: Lifecycle Actions */}
+        <div className="border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 py-3 space-y-2">
+          {statusFeedback && (
+            <div
+              className={`rounded-md border px-3 py-1.5 text-xs ${
+                statusFeedback.kind === 'ok'
+                  ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
+                  : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
+              }`}
+            >
+              {statusFeedback.text}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isDemoMode || isPending}
+              onClick={() => handleLifecycle('archived')}
+              title={
+                isDemoMode
+                  ? 'Read-only in Recruiter Demo Mode'
+                  : 'Archive / dismiss listing'
+              }
+            >
+              <Archive className="h-3.5 w-3.5" />
+              Dismiss
+            </Button>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDemoMode || isPending}
+                onClick={() => handleLifecycle('watching')}
+              >
+                <Bookmark className="h-3.5 w-3.5" />
+                Watch
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                disabled={isDemoMode || isPending}
+                onClick={() => handleLifecycle('purchased')}
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                Mark Purchased
+              </Button>
+            </div>
+          </div>
         </div>
       </aside>
     </div>

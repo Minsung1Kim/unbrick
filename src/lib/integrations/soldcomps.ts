@@ -21,6 +21,31 @@ const JUNK_TITLE_KEYWORDS = [
   'as-is',
 ] as const;
 
+const SPEC_NOISE_SUFFIX_PATTERN =
+  /(?:_(?:4gb|8gb|16gb|24gb|32gb|64gb|128gb|256gb|512gb|1tb|2tb|4tb|black|silver|gray|grey|white|space_gray|spacegray|midnight|starlight|graphite|blue|gold|red|green|pink))+$/i;
+
+/**
+ * Strips trailing memory, storage, and color noise tokens from a SKU key
+ * so near-identical configurations share a single `comp_cache` entry.
+ */
+export function canonicalizeSkuForCompCache(skuKey: string): string {
+  const normalized = skuKey
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_');
+
+  const sepIdx = normalized.indexOf('::');
+  if (sepIdx === -1) {
+    return normalized.replace(SPEC_NOISE_SUFFIX_PATTERN, '').replace(/_+$/, '');
+  }
+
+  const prefix = normalized.slice(0, sepIdx + 2);
+  const body = normalized.slice(sepIdx + 2);
+  const stripped = body.replace(SPEC_NOISE_SUFFIX_PATTERN, '').replace(/_+$/, '');
+  return `${prefix}${stripped || body}`;
+}
+
 export interface SoldCompsQuotaState {
   usageRemaining: number | null;
   usageReset: string | null;
@@ -53,12 +78,22 @@ export interface RawSoldCompItem {
 
 export interface AggregatedCompStats {
   workingMedianPrice: number;
+  workingP20Price: number;
   workingP25Price: number;
   workingP75Price: number;
+  workingP80Price: number;
+  compIqrRatio: number;
   sampleSize: number;
   nonBoaCount: number;
+  boaCount: number;
+  boaRatio: number;
   usedBoaFallback: boolean;
   droppedJunkCount: number;
+}
+
+function round4(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round((value + Number.EPSILON) * 10000) / 10000;
 }
 
 function computeQuantile(sorted: number[], p: number): number {
@@ -118,6 +153,9 @@ export function filterAndAggregateSoldComps(
   }
 
   const nonBoaCount = nonBoaPrices.length;
+  const boaCount = boaPrices.length;
+  const totalValid = nonBoaCount + boaCount;
+  const boaRatio = totalValid > 0 ? round4(boaCount / totalValid) : 0;
   const usedBoaFallback = nonBoaCount < MIN_NON_BOA_FOR_EXCLUSION;
 
   const combinedPrices = usedBoaFallback
@@ -133,10 +171,15 @@ export function filterAndAggregateSoldComps(
   if (n === 0) {
     return {
       workingMedianPrice: 0,
+      workingP20Price: 0,
       workingP25Price: 0,
       workingP75Price: 0,
+      workingP80Price: 0,
+      compIqrRatio: 0,
       sampleSize: 0,
       nonBoaCount,
+      boaCount,
+      boaRatio,
       usedBoaFallback,
       droppedJunkCount,
     };
@@ -146,15 +189,188 @@ export function filterAndAggregateSoldComps(
   const trimmed =
     n - 2 * trim >= 1 ? combinedPrices.slice(trim, n - trim) : combinedPrices;
 
+  const rawMedian = computeExactMedian(trimmed);
+  const rawP20 = computeQuantile(trimmed, 0.2);
+  const rawP25 = computeQuantile(trimmed, 0.25);
+  const rawP75 = computeQuantile(trimmed, 0.75);
+  const rawP80 = computeQuantile(trimmed, 0.8);
+
+  const workingMedianPrice = round2(rawMedian);
+  const workingP25Price = round2(rawP25);
+  const workingP75Price = round2(rawP75);
+  const compIqrRatio =
+    workingMedianPrice > 0
+      ? round4((workingP75Price - workingP25Price) / workingMedianPrice)
+      : 0;
+
   return {
-    workingMedianPrice: round2(computeExactMedian(trimmed)),
-    workingP25Price: round2(computeQuantile(trimmed, 0.25)),
-    workingP75Price: round2(computeQuantile(trimmed, 0.75)),
+    workingMedianPrice,
+    workingP20Price: round2(rawP20),
+    workingP25Price,
+    workingP75Price,
+    workingP80Price: round2(rawP80),
+    compIqrRatio,
     sampleSize: trimmed.length,
     nonBoaCount,
+    boaCount,
+    boaRatio,
     usedBoaFallback,
     droppedJunkCount,
   };
+}
+
+function splitCsvLine(line: string, delimiter: '\t' | ','): string[] {
+  if (delimiter === '\t') {
+    return line.split('\t').map((cell) => cell.trim());
+  }
+
+  const cells: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function parseCsvMoney(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || trimmed === 'free' || trimmed === 'n/a' || trimmed === '-') {
+    return 0;
+  }
+  const cleaned = trimmed.replace(/[^0-9.-]/g, '');
+  if (!cleaned) return null;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseCsvBoaFlag(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const norm = raw.trim().toLowerCase();
+  return (
+    norm === 'true' ||
+    norm === '1' ||
+    norm === 'yes' ||
+    norm === 'y' ||
+    norm === 'boa' ||
+    norm === 'best offer' ||
+    norm === 'best_offer' ||
+    norm === 'accepted'
+  );
+}
+
+/**
+ * Parses pasted Terapeak / eBay Sold CSV or TSV rows into `RawSoldCompItem[]`
+ * so operators can seed `comp_cache` manually at $0 API cost.
+ */
+export function parseManualSoldCompsCsv(rawText: string): RawSoldCompItem[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (lines.length === 0) {
+    return [];
+  }
+
+  const delimiter: '\t' | ',' = lines[0].includes('\t') ? '\t' : ',';
+  const firstRow = splitCsvLine(lines[0], delimiter);
+  const firstRowLower = firstRow.map((cell) => cell.toLowerCase());
+
+  const titleHeaderIdx = firstRowLower.findIndex((col) =>
+    ['title', 'item title', 'listing title', 'item', 'name'].includes(col),
+  );
+  const priceHeaderIdx = firstRowLower.findIndex((col) =>
+    [
+      'sold price',
+      'sold_price',
+      'price',
+      'sale price',
+      'avg sold price',
+      'sold',
+    ].includes(col),
+  );
+  const shipHeaderIdx = firstRowLower.findIndex((col) =>
+    ['shipping', 'shipping price', 'shipping_price', 'ship'].includes(col),
+  );
+  const boaHeaderIdx = firstRowLower.findIndex((col) =>
+    [
+      'best offer',
+      'best_offer',
+      'bestofferaccepted',
+      'best_offer_accepted',
+      'boa',
+      'offer',
+    ].includes(col),
+  );
+
+  const hasHeader = titleHeaderIdx !== -1 || priceHeaderIdx !== -1;
+  const startIdx = hasHeader ? 1 : 0;
+
+  const titleIdx = titleHeaderIdx !== -1 ? titleHeaderIdx : 0;
+  const priceIdx = priceHeaderIdx !== -1 ? priceHeaderIdx : 1;
+
+  const parsedItems: RawSoldCompItem[] = [];
+
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const cells = splitCsvLine(lines[i], delimiter);
+    const title = (cells[titleIdx] ?? '').replace(/^"|"$/g, '').trim();
+    const soldPrice = parseCsvMoney(cells[priceIdx]);
+
+    if (!title || soldPrice === null || soldPrice <= 0) {
+      continue;
+    }
+
+    let shippingPrice = 0;
+    let bestOfferAccepted = false;
+
+    if (hasHeader) {
+      if (shipHeaderIdx !== -1) {
+        shippingPrice = parseCsvMoney(cells[shipHeaderIdx]) ?? 0;
+      }
+      if (boaHeaderIdx !== -1) {
+        bestOfferAccepted = parseCsvBoaFlag(cells[boaHeaderIdx]);
+      }
+    } else {
+      const col2 = cells[2];
+      const col3 = cells[3];
+      if (col2 !== undefined) {
+        if (/^(true|false|yes|no|boa|best offer|best_offer)$/i.test(col2)) {
+          bestOfferAccepted = parseCsvBoaFlag(col2);
+        } else {
+          shippingPrice = parseCsvMoney(col2) ?? 0;
+        }
+      }
+      if (col3 !== undefined) {
+        bestOfferAccepted = parseCsvBoaFlag(col3);
+      }
+    }
+
+    parsedItems.push({
+      title,
+      soldPrice,
+      shippingPrice,
+      bestOfferAccepted,
+    });
+  }
+
+  return parsedItems;
 }
 
 const rawApiCompItemSchema = z
@@ -218,8 +434,13 @@ export interface CompCacheData {
   sampleSize: number;
   nonBoaCount: number;
   workingMedianPrice: number;
+  workingP20Price: number | null;
   workingP25Price: number;
   workingP75Price: number;
+  workingP80Price: number | null;
+  compIqrRatio: number | null;
+  boaCount: number | null;
+  boaRatio: number | null;
   partOutFloorEst: number | null;
   rawCompStats: Record<string, unknown>;
   sourceProvider: string;
@@ -241,7 +462,7 @@ export interface GetOrFetchSoldCompsResult {
   data: CompCacheData | null;
 }
 
-interface CompCacheDbRow {
+export interface CompCacheDbRow {
   sku_key: string;
   category: DeviceCategory;
   query_used: string;
@@ -257,7 +478,17 @@ interface CompCacheDbRow {
   expires_at: string;
 }
 
-function mapCompCacheRow(row: CompCacheDbRow): CompCacheData {
+export function mapCompCacheRow(row: CompCacheDbRow): CompCacheData {
+  const stats = row.raw_comp_stats ?? {};
+  const p20 =
+    typeof stats.workingP20Price === 'number' ? stats.workingP20Price : null;
+  const p80 =
+    typeof stats.workingP80Price === 'number' ? stats.workingP80Price : null;
+  const iqr =
+    typeof stats.compIqrRatio === 'number' ? stats.compIqrRatio : null;
+  const boaCount = typeof stats.boaCount === 'number' ? stats.boaCount : null;
+  const boaRatio = typeof stats.boaRatio === 'number' ? stats.boaRatio : null;
+
   return {
     skuKey: row.sku_key,
     category: row.category,
@@ -265,13 +496,18 @@ function mapCompCacheRow(row: CompCacheDbRow): CompCacheData {
     sampleSize: row.sample_size,
     nonBoaCount: row.non_boa_count,
     workingMedianPrice: Number(row.working_median_price),
+    workingP20Price: p20,
     workingP25Price: Number(row.working_p25_price),
     workingP75Price: Number(row.working_p75_price),
+    workingP80Price: p80,
+    compIqrRatio: iqr,
+    boaCount,
+    boaRatio,
     partOutFloorEst:
       row.part_out_floor_est !== null && row.part_out_floor_est !== undefined
         ? Number(row.part_out_floor_est)
         : null,
-    rawCompStats: row.raw_comp_stats ?? {},
+    rawCompStats: stats,
     sourceProvider: row.source_provider,
     fetchedAt: row.fetched_at,
     expiresAt: row.expires_at,
@@ -285,20 +521,21 @@ function parseUsageRemainingHeader(value: string | null): number | null {
 }
 
 /**
- * Cache-first SoldComps lookup with a 7-day normal TTL, 21-day low-quota TTL extension,
- * and a hard circuit breaker when remaining monthly credits drop to <= 5.
+ * Cache-first SoldComps lookup with canonicalized SKU keys, a 7-day normal TTL,
+ * 21-day low-quota TTL extension, and a hard circuit breaker at <= 5 credits.
  */
 export async function getOrFetchSoldComps(
   params: GetOrFetchSoldCompsParams,
 ): Promise<GetOrFetchSoldCompsResult> {
   const supabase = createAdminClient();
+  const canonicalSkuKey = canonicalizeSkuForCompCache(params.skuKey);
 
   const { data: existingRow, error: cacheError } = await supabase
     .from('comp_cache')
     .select(
       'sku_key, category, query_used, sample_size, non_boa_count, working_median_price, working_p25_price, working_p75_price, part_out_floor_est, raw_comp_stats, source_provider, fetched_at, expires_at',
     )
-    .eq('sku_key', params.skuKey)
+    .eq('sku_key', canonicalSkuKey)
     .maybeSingle();
 
   if (cacheError) {
@@ -441,11 +678,16 @@ export async function getOrFetchSoldComps(
     usageReset,
     droppedJunkCount: aggregated.droppedJunkCount,
     usedBoaFallback: aggregated.usedBoaFallback,
+    workingP20Price: aggregated.workingP20Price,
+    workingP80Price: aggregated.workingP80Price,
+    compIqrRatio: aggregated.compIqrRatio,
+    boaCount: aggregated.boaCount,
+    boaRatio: aggregated.boaRatio,
     ttlDays,
   };
 
   const upsertRow: CompCacheDbRow = {
-    sku_key: params.skuKey,
+    sku_key: canonicalSkuKey,
     category: params.category,
     query_used: params.normalizedModel,
     sample_size: aggregated.sampleSize,

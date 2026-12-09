@@ -18,8 +18,11 @@ import {
 } from '../integrations/gemini';
 import { getOrFetchIfixitGuide } from '../integrations/ifixit';
 import {
+  canonicalizeSkuForCompCache,
   getOrFetchSoldComps,
+  mapCompCacheRow,
   type CompCacheData,
+  type CompCacheDbRow,
 } from '../integrations/soldcomps';
 import { createAdminClient } from '../supabase/admin';
 import type {
@@ -50,6 +53,7 @@ export interface VerticalSliceSummary {
   stage2Rejected: number;
   soldCompsCallsUsed: number;
   compSkippedForQuotaCap: number;
+  compSkippedForPreBudget: number;
   ifixitHits: number;
   errors: string[];
 }
@@ -101,7 +105,7 @@ async function fetchLiveCandidates(
   const supabase = createAdminClient();
   const { data: watchlists } = await supabase
     .from('watchlists')
-    .select('category, query_text, external_category_id, max_ask_price')
+    .select('id, category, query_text, external_category_id, max_ask_price')
     .eq('user_id', userId)
     .eq('source', 'ebay')
     .eq('is_active', true)
@@ -110,6 +114,7 @@ async function fetchLiveCandidates(
   const rules =
     watchlists && watchlists.length > 0
       ? (watchlists as Array<{
+          id: string;
           category: DeviceCategory;
           query_text: string;
           external_category_id: string | null;
@@ -117,6 +122,7 @@ async function fetchLiveCandidates(
         }>)
       : [
           {
+            id: null as string | null,
             category: 'laptop' as DeviceCategory,
             query_text: 'ThinkPad',
             external_category_id: null,
@@ -162,6 +168,8 @@ async function fetchLiveCandidates(
 
       collected.push({
         ...summary,
+        source: 'ebay',
+        watchlistId: rule.id,
         imageUrls: mergedImages,
         category: rule.category,
         descriptionText,
@@ -174,7 +182,7 @@ async function fetchLiveCandidates(
 }
 
 async function getValidCachedComp(
-  skuKey: string,
+  canonicalSkuKey: string,
 ): Promise<CompCacheData | null> {
   const supabase = createAdminClient();
   const { data: row, error } = await supabase
@@ -182,7 +190,7 @@ async function getValidCachedComp(
     .select(
       'sku_key, category, query_used, sample_size, non_boa_count, working_median_price, working_p25_price, working_p75_price, part_out_floor_est, raw_comp_stats, source_provider, fetched_at, expires_at',
     )
-    .eq('sku_key', skuKey)
+    .eq('sku_key', canonicalSkuKey)
     .gt('expires_at', new Date().toISOString())
     .maybeSingle();
 
@@ -190,46 +198,13 @@ async function getValidCachedComp(
     return null;
   }
 
-  const typed = row as {
-    sku_key: string;
-    category: DeviceCategory;
-    query_used: string;
-    sample_size: number;
-    non_boa_count: number;
-    working_median_price: number | string;
-    working_p25_price: number | string;
-    working_p75_price: number | string;
-    part_out_floor_est: number | string | null;
-    raw_comp_stats: Record<string, unknown> | null;
-    source_provider: string;
-    fetched_at: string;
-    expires_at: string;
-  };
-
-  return {
-    skuKey: typed.sku_key,
-    category: typed.category,
-    queryUsed: typed.query_used,
-    sampleSize: typed.sample_size,
-    nonBoaCount: typed.non_boa_count,
-    workingMedianPrice: Number(typed.working_median_price),
-    workingP25Price: Number(typed.working_p25_price),
-    workingP75Price: Number(typed.working_p75_price),
-    partOutFloorEst:
-      typed.part_out_floor_est !== null && typed.part_out_floor_est !== undefined
-        ? Number(typed.part_out_floor_est)
-        : null,
-    rawCompStats: typed.raw_comp_stats ?? {},
-    sourceProvider: typed.source_provider,
-    fetchedAt: typed.fetched_at,
-    expiresAt: typed.expires_at,
-  };
+  return mapCompCacheRow(row as CompCacheDbRow);
 }
 
 /**
- * Executes the Phase 2 end-to-end vertical slice for an authenticated operator:
- * candidate fetch -> deduplication -> Gemini Stage 2 triage -> Tier-1 gated
- * iFixit & SoldComps enrichment -> deterministic Stage 3 valuation & audit log.
+ * Executes the end-to-end vertical slice for an authenticated operator:
+ * candidate fetch -> deduplication -> Gemini Stage 2 triage -> Tier-1 + pre-econ
+ * gated iFixit & SoldComps enrichment -> deterministic Stage 3 valuation & audit log.
  */
 export async function runVerticalSlice(
   params: RunVerticalSliceParams,
@@ -268,6 +243,7 @@ export async function runVerticalSlice(
     stage2Rejected: 0,
     soldCompsCallsUsed: 0,
     compSkippedForQuotaCap: 0,
+    compSkippedForPreBudget: 0,
     ifixitHits: 0,
     errors: [],
   };
@@ -313,12 +289,15 @@ export async function runVerticalSlice(
     let listingId = existing?.id;
 
     try {
+      const candidateSource = candidate.source ?? 'ebay';
+
       if (!listingId) {
         const { data: insertedListing, error: insertErr } = await supabase
           .from('listings')
           .insert({
             user_id: params.userId,
-            source: 'ebay',
+            watchlist_id: candidate.watchlistId ?? null,
+            source: candidateSource,
             external_id: candidate.externalId,
             source_url: candidate.sourceUrl,
             category: candidate.category,
@@ -372,9 +351,14 @@ export async function runVerticalSlice(
         diagnosis.repair_tier === 'tier_1_modular' &&
         diagnosis.hard_disqualifiers.length === 0;
 
+      const canonicalSkuKey = canonicalizeSkuForCompCache(
+        diagnosis.normalized_sku_key,
+      );
+
       let ifixitGuideId: number | null = null;
       let compData: CompCacheData | null = null;
       let skippedCompForCap = false;
+      let skippedCompForPreBudget = false;
 
       if (isTier1Clean) {
         try {
@@ -395,24 +379,40 @@ export async function runVerticalSlice(
           );
         }
 
-        const cachedComp = await getValidCachedComp(
-          diagnosis.normalized_sku_key,
-        );
+        const cachedComp = await getValidCachedComp(canonicalSkuKey);
         if (cachedComp) {
           compData = cachedComp;
-        } else if (summary.soldCompsCallsUsed < maxSoldCompsCalls) {
-          const compRes = await getOrFetchSoldComps({
-            skuKey: diagnosis.normalized_sku_key,
-            normalizedModel: diagnosis.normalized_model,
-            category: diagnosis.category,
-          });
-          if (compRes.source === 'api') {
-            summary.soldCompsCallsUsed += 1;
-          }
-          compData = compRes.data;
         } else {
-          skippedCompForCap = true;
-          summary.compSkippedForQuotaCap += 1;
+          const effectiveBuyInCap =
+            userSettings.categoryBudgetOverrides[diagnosis.category] ??
+            userSettings.maxBuyInBudget;
+          const totalAcquisitionCost =
+            candidate.askPrice + candidate.inboundShipping;
+          const endMs = candidate.endsAt
+            ? new Date(candidate.endsAt).getTime()
+            : NaN;
+          const isExpired =
+            candidate.endsAt && Number.isFinite(endMs)
+              ? endMs <= Date.now()
+              : false;
+
+          if (totalAcquisitionCost > effectiveBuyInCap || isExpired) {
+            skippedCompForPreBudget = true;
+            summary.compSkippedForPreBudget += 1;
+          } else if (summary.soldCompsCallsUsed < maxSoldCompsCalls) {
+            const compRes = await getOrFetchSoldComps({
+              skuKey: canonicalSkuKey,
+              normalizedModel: diagnosis.normalized_model,
+              category: diagnosis.category,
+            });
+            if (compRes.source === 'api') {
+              summary.soldCompsCallsUsed += 1;
+            }
+            compData = compRes.data;
+          } else {
+            skippedCompForCap = true;
+            summary.compSkippedForQuotaCap += 1;
+          }
         }
       }
 
@@ -449,9 +449,13 @@ export async function runVerticalSlice(
 
       let nextStatus: ListingStatus;
 
-      if (!isTier1Clean) {
+      if (!isTier1Clean || skippedCompForPreBudget) {
         nextStatus = 'stage2_rejected';
-      } else if (skippedCompForCap || !compData || compData.workingMedianPrice <= 0) {
+      } else if (
+        skippedCompForCap ||
+        !compData ||
+        compData.workingMedianPrice <= 0
+      ) {
         nextStatus = 'needs_verify';
       } else {
         const workingMedian = compData.workingMedianPrice;
@@ -486,6 +490,15 @@ export async function runVerticalSlice(
           ? Math.min(9.9999, Number(econ.costToMedianRatio.toFixed(4)))
           : 9.9999;
 
+        const predictedExitP20 =
+          compData.workingP20Price !== null && compData.workingP20Price > 0
+            ? round2(0.95 * compData.workingP20Price)
+            : null;
+        const predictedExitP80 =
+          compData.workingP80Price !== null && compData.workingP80Price > 0
+            ? round2(0.95 * compData.workingP80Price)
+            : null;
+
         const { error: valErr } = await supabase.from('valuations').upsert(
           {
             listing_id: listingId,
@@ -493,6 +506,8 @@ export async function runVerticalSlice(
             comp_sku_key: compData.skuKey,
             working_median_price: workingMedian,
             predicted_exit_price: stage3.predictedExitPrice,
+            predicted_exit_p20: predictedExitP20,
+            predicted_exit_p80: predictedExitP80,
             p_fix_calibrated: stage3.pFixCalibrated,
             target_channel: econ.targetChannel,
             est_channel_fee: econ.estChannelFee,
@@ -523,14 +538,46 @@ export async function runVerticalSlice(
         const featureSnapshot = {
           category: diagnosis.category,
           normalized_sku_key: diagnosis.normalized_sku_key,
+          canonical_comp_sku_key: compData.skuKey,
           repair_tier: diagnosis.repair_tier,
           predicted_fault_code: diagnosis.predicted_fault_code,
           est_parts_cost_total: estPartsCostTotal,
+          est_parts_count: diagnosis.est_parts_needed.length,
           est_repair_hours: diagnosis.est_repair_hours,
           ask_price: candidate.askPrice,
           inbound_shipping: candidate.inboundShipping,
           working_median_price: workingMedian,
+          source: candidateSource,
+          buying_format: candidate.buyingFormat,
+          bid_count: candidate.bidCount,
+          seller_feedback_score: candidate.sellerFeedbackScore,
+          seller_feedback_pct: candidate.sellerFeedbackPct,
+          returns_accepted: candidate.returnsAccepted,
+          photo_count: candidate.imageUrls.length,
+          visual_red_flags: diagnosis.visual_red_flags,
+          has_power_cord: diagnosis.has_power_cord,
+          powers_on_evidence: diagnosis.powers_on_evidence,
+          llm_confidence: diagnosis.confidence,
+          ifixit_guide_id: ifixitGuideId,
+          working_p25_price: compData.workingP25Price,
+          working_p75_price: compData.workingP75Price,
+          comp_sample_size: compData.sampleSize,
+          non_boa_count: compData.nonBoaCount,
+          comp_source_provider: compData.sourceProvider,
         };
+
+        // Guard against duplicate audit rows when re-processing an ingested listing.
+        const { error: deletePredErr } = await supabase
+          .from('model_predictions')
+          .delete()
+          .eq('listing_id', listingId)
+          .eq('model_version', stage3.modelVersion);
+
+        if (deletePredErr) {
+          throw new Error(
+            `Failed to clear prior heuristic predictions: ${deletePredErr.message}`,
+          );
+        }
 
         const { error: predErr } = await supabase
           .from('model_predictions')

@@ -6,16 +6,25 @@ const {
   mockTriageListingWithGemini,
   mockGetOrFetchIfixitGuide,
   mockGetOrFetchSoldComps,
+  mockSearchEbayWatchlist,
+  mockGetEbayItemDetail,
 } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
   mockCreateAdminClient: vi.fn(),
   mockTriageListingWithGemini: vi.fn(),
   mockGetOrFetchIfixitGuide: vi.fn(),
   mockGetOrFetchSoldComps: vi.fn(),
+  mockSearchEbayWatchlist: vi.fn(),
+  mockGetEbayItemDetail: vi.fn(),
 }));
 
 vi.mock('../../supabase/admin', () => ({
   createAdminClient: mockCreateAdminClient,
+}));
+
+vi.mock('../../integrations/ebay', () => ({
+  searchEbayWatchlist: mockSearchEbayWatchlist,
+  getEbayItemDetail: mockGetEbayItemDetail,
 }));
 
 vi.mock('../../integrations/gemini', () => ({
@@ -26,9 +35,14 @@ vi.mock('../../integrations/ifixit', () => ({
   getOrFetchIfixitGuide: mockGetOrFetchIfixitGuide,
 }));
 
-vi.mock('../../integrations/soldcomps', () => ({
-  getOrFetchSoldComps: mockGetOrFetchSoldComps,
-}));
+vi.mock('../../integrations/soldcomps', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../integrations/soldcomps')>();
+  return {
+    ...actual,
+    getOrFetchSoldComps: mockGetOrFetchSoldComps,
+  };
+});
 
 import { runVerticalSlice } from '../vertical-slice';
 import type { Stage2Diagnosis } from '../../integrations/gemini';
@@ -66,15 +80,19 @@ interface RecordedWrites {
   listingsUpdates: Array<Record<string, unknown>>;
   diagnosesUpserts: Array<Record<string, unknown>>;
   valuationsUpserts: Array<Record<string, unknown>>;
+  modelPredictionsDeletes: number;
   modelPredictionsInserts: Array<Array<Record<string, unknown>>>;
 }
 
-function setupSupabaseMock(): RecordedWrites {
+function setupSupabaseMock(
+  userSettingsRow: Record<string, unknown> | null = null,
+): RecordedWrites {
   const writes: RecordedWrites = {
     listingsInserts: [],
     listingsUpdates: [],
     diagnosesUpserts: [],
     valuationsUpserts: [],
+    modelPredictionsDeletes: 0,
     modelPredictionsInserts: [],
   };
 
@@ -82,11 +100,37 @@ function setupSupabaseMock(): RecordedWrites {
 
   mockFrom.mockImplementation((table: string) => {
     switch (table) {
+      case 'watchlists':
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  limit: async () => ({
+                    data: [
+                      {
+                        id: 'watchlist-uuid-1',
+                        category: 'laptop',
+                        query_text: 'ThinkPad',
+                        external_category_id: '177',
+                        max_ask_price: 200,
+                      },
+                    ],
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
       case 'user_settings':
         return {
           select: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: null, error: null }),
+              maybeSingle: async () => ({
+                data: userSettingsRow,
+                error: null,
+              }),
             }),
           }),
         };
@@ -142,6 +186,14 @@ function setupSupabaseMock(): RecordedWrites {
         };
       case 'model_predictions':
         return {
+          delete: () => ({
+            eq: () => ({
+              eq: async () => {
+                writes.modelPredictionsDeletes += 1;
+                return { error: null };
+              },
+            }),
+          }),
           insert: async (payload: Array<Record<string, unknown>>) => {
             writes.modelPredictionsInserts.push(payload);
             return { error: null };
@@ -163,6 +215,8 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
     mockTriageListingWithGemini.mockReset();
     mockGetOrFetchIfixitGuide.mockReset();
     mockGetOrFetchSoldComps.mockReset();
+    mockSearchEbayWatchlist.mockReset();
+    mockGetEbayItemDetail.mockReset();
     delete process.env.EBAY_CLIENT_ID;
     delete process.env.EBAY_CLIENT_SECRET;
   });
@@ -330,8 +384,13 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
         sampleSize: 15,
         nonBoaCount: 15,
         workingMedianPrice: 320,
+        workingP20Price: 288,
         workingP25Price: 295,
         workingP75Price: 345,
+        workingP80Price: 355,
+        compIqrRatio: 0.1563,
+        boaCount: 0,
+        boaRatio: 0,
         partOutFloorEst: null,
         rawCompStats: {},
         sourceProvider: 'soldcomps',
@@ -356,6 +415,7 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
       stage2Rejected: 0,
       soldCompsCallsUsed: 1,
       compSkippedForQuotaCap: 0,
+      compSkippedForPreBudget: 0,
       ifixitHits: 1,
       errors: [],
     });
@@ -373,10 +433,13 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
       comp_sku_key: 'laptop::lenovo_thinkpad_t14_gen2_i5',
       working_median_price: 320,
       predicted_exit_price: 304,
+      predicted_exit_p20: 273.6,
+      predicted_exit_p80: 337.25,
       p_fix_calibrated: 0.8,
       passes_all_guardrails: true,
     });
 
+    expect(writes.modelPredictionsDeletes).toBe(1);
     expect(writes.modelPredictionsInserts).toHaveLength(1);
     expect(writes.modelPredictionsInserts[0]).toEqual([
       expect.objectContaining({
@@ -385,6 +448,22 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
         model_version: 'heuristic_v0',
         predicted_value: 0.8,
         is_bootstrap_prior: true,
+        feature_snapshot: expect.objectContaining({
+          source: 'ebay',
+          buying_format: 'FIXED_PRICE',
+          bid_count: 0,
+          seller_feedback_score: 1240,
+          seller_feedback_pct: 99.6,
+          returns_accepted: false,
+          photo_count: 0,
+          est_parts_count: 1,
+          ifixit_guide_id: 145678,
+          working_p25_price: 295,
+          working_p75_price: 345,
+          comp_sample_size: 15,
+          non_boa_count: 15,
+          comp_source_provider: 'soldcomps',
+        }),
       }),
       expect.objectContaining({
         listing_id: 'listing-uuid-1',
@@ -398,6 +477,101 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
     expect(writes.listingsUpdates[0]).toMatchObject({
       status: 'buy_candidate',
       category: 'laptop',
+    });
+  });
+
+  it('skips SoldComps via pre-econ budget gate when askPrice + inboundShipping exceeds maxBuyInBudget', async () => {
+    // Fixture 1 is ThinkPad T14 ($68 + $14 = $82). Lower cap to $75 -> must skip SoldComps.
+    const writes = setupSupabaseMock({
+      user_id: 'operator-1',
+      max_buy_in_budget: 75,
+    });
+
+    mockTriageListingWithGemini.mockResolvedValueOnce({
+      diagnosis: makeDiagnosis(),
+      llmModelId: 'gemini-3.5-flash-lite',
+      rawJson: {},
+      imagesAttached: 0,
+    });
+    mockGetOrFetchIfixitGuide.mockResolvedValueOnce(null);
+
+    const summary = await runVerticalSlice({
+      userId: 'operator-1',
+      limit: 1,
+      maxSoldCompsCalls: 3,
+      sourceMode: 'fixture',
+    });
+
+    expect(mockGetOrFetchSoldComps).not.toHaveBeenCalled();
+    expect(summary.soldCompsCallsUsed).toBe(0);
+    expect(summary.compSkippedForPreBudget).toBe(1);
+    expect(summary.stage2Rejected).toBe(1);
+    expect(writes.valuationsUpserts).toHaveLength(0);
+    expect(writes.listingsUpdates[0]).toMatchObject({
+      status: 'stage2_rejected',
+    });
+  });
+
+  it('skips SoldComps for expired auction listings and persists watchlist_id on live candidates', async () => {
+    process.env.EBAY_CLIENT_ID = 'ebay-id';
+    process.env.EBAY_CLIENT_SECRET = 'ebay-secret';
+
+    const writes = setupSupabaseMock();
+
+    mockSearchEbayWatchlist.mockResolvedValueOnce({
+      total: 1,
+      limit: 25,
+      offset: 0,
+      items: [
+        {
+          externalId: 'v1|expired|0',
+          sourceUrl: 'https://www.ebay.com/itm/999',
+          title: 'ThinkPad T14 Gen 2 Cracked Screen',
+          conditionLabel: 'For parts or not working',
+          buyingFormat: 'AUCTION',
+          askPrice: 65,
+          inboundShipping: 14,
+          bidCount: 2,
+          endsAt: '2020-01-01T00:00:00.000Z',
+          sellerUsername: 'seller_a',
+          sellerFeedbackScore: 100,
+          sellerFeedbackPct: 99.0,
+          imageUrls: [],
+          shortDescription: 'Cracked screen',
+        },
+      ],
+    });
+    mockGetEbayItemDetail.mockResolvedValueOnce({
+      itemId: 'v1|expired|0',
+      descriptionText: 'Cracked screen, boots fine.',
+      conditionDescription: null,
+      additionalImages: [],
+      localizedAspects: [],
+      returnsAccepted: false,
+    });
+
+    mockTriageListingWithGemini.mockResolvedValueOnce({
+      diagnosis: makeDiagnosis(),
+      llmModelId: 'gemini-3.5-flash-lite',
+      rawJson: {},
+      imagesAttached: 0,
+    });
+    mockGetOrFetchIfixitGuide.mockResolvedValueOnce(null);
+
+    const summary = await runVerticalSlice({
+      userId: 'operator-1',
+      limit: 1,
+      maxSoldCompsCalls: 3,
+      sourceMode: 'live',
+    });
+
+    expect(mockGetOrFetchSoldComps).not.toHaveBeenCalled();
+    expect(summary.sourceMode).toBe('live');
+    expect(summary.compSkippedForPreBudget).toBe(1);
+    expect(summary.stage2Rejected).toBe(1);
+    expect(writes.listingsInserts[0]).toMatchObject({
+      watchlist_id: 'watchlist-uuid-1',
+      external_id: 'v1|expired|0',
     });
   });
 });
