@@ -58,16 +58,16 @@ EBAY_LEAF_CATEGORY_MAP: dict[str, list[str]] = {
     "phone_tablet": ["9355", "171485"],
     "console": ["139971"],
     "camera": ["31388"],
-    "audio": ["14969"],
+    "audio": ["14969", "293"],
 }
 
 CATEGORY_QUERIES: dict[str, list[str]] = {
-    "pc_gpu": ["RTX 3070", "RTX 3080", "RX 6800", "GTX 1660"],
-    "laptop": ["ThinkPad T14", "ThinkPad X1", "Dell Latitude", "MacBook Pro"],
-    "phone_tablet": ["iPad Pro", "Galaxy Tab", "iPhone 13", "Pixel 7"],
-    "console": ["PlayStation 5", "Xbox Series X", "Nintendo Switch OLED", "Steam Deck"],
-    "camera": ["Sony a7 III", "Canon EOS R", "Fujifilm X-T3", "Nikon Z6"],
-    "audio": ["Denon AVR", "Marantz receiver", "Sony WH-1000XM5", "Yamaha AVR"],
+    "pc_gpu": ["RTX 3070", "RTX 3080", "GTX 1660", "graphics card parts"],
+    "laptop": ["ThinkPad T14", "Dell Latitude", "MacBook Pro parts", "laptop parts"],
+    "phone_tablet": ["iPad Pro", "iPhone 13", "Galaxy Tab", "smartphone parts"],
+    "console": ["PlayStation 5", "Xbox Series X", "Nintendo Switch", "console parts"],
+    "camera": ["Sony Alpha", "Canon EOS", "Nikon DSLR", "digital camera parts"],
+    "audio": ["Denon AVR", "Yamaha receiver", "Marantz", "amplifier receiver parts"],
 }
 
 JUNK_ACCESSORY_RE = re.compile(
@@ -287,7 +287,7 @@ def _harvest_ebay(client: httpx.Client, target_count: int) -> list[dict[str, Any
                 params = {
                     "q": query,
                     "category_ids": leaf_id,
-                    "filter": "price:[15..350],priceCurrency:USD,conditionIds:{7000},buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER},itemLocationCountry:US",
+                    "filter": "price:[5..550],priceCurrency:USD,conditionIds:{7000},buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER},itemLocationCountry:US",
                     "sort": "newlyListed",
                     "fieldgroups": "EXTENDED",
                     "limit": str(min(100, per_cat - cat_count)),
@@ -505,7 +505,7 @@ def run_harvest(target_total: int = 1000) -> Path:
     return RAW_LISTINGS_PATH
 
 
-def _gemini_silver_label(rows: list[dict[str, Any]]) -> dict[int, str]:
+def _gemini_silver_label(rows: list[dict[str, Any]], batch_size: int = 15) -> dict[int, str]:
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key or not rows:
         return {}
@@ -517,17 +517,30 @@ def _gemini_silver_label(rows: list[dict[str, Any]]) -> dict[int, str]:
 
     client = genai.Client(api_key=api_key)
     out: dict[int, str] = {}
-    for idx, row in enumerate(rows):
-        prompt = (
-            "Classify this broken hardware listing into exactly one label from "
-            f"{list(STAGE1_LABELS)}. Return only JSON {{\"label\": \"...\"}}.\n"
-            + format_stage1_text(
+
+    system_rules = (
+        "Classify each broken/for-parts hardware listing into exactly one Stage-1 label:\n"
+        "- PASS_CANDIDATE: Genuine broken/untested hardware likely fixable via modular parts (cracked screen, bad battery, missing RAM/SSD, broken fan, untested no charger, blown fuse).\n"
+        "- JUNK_ACCESSORY: Empty boxes, manuals, replacement bezels, screws, cases, cables, remote only, fan shroud only, or small loose parts instead of a full device.\n"
+        "- HARD_LOCK_OR_LIQUID: Explicit iCloud/Activation/FRP/MDM/IMEI/BIOS/Computrace lock, or liquid spill/water/corrosion/fire damage.\n"
+        "- TIER2_BOARD_TRAP: Explicit GPU artifacting/Code 43/failed reflow, shorted power rail, dead motherboard/logic board, dead APU/Southbridge, bent CPU pins, or ripped PCB pads.\n"
+        'Return JSON {"labels": [{"id": 0, "label": "..."}]} matching every id.'
+    )
+
+    for start in range(0, len(rows), batch_size):
+        chunk = rows[start : start + batch_size]
+        lines = []
+        for offset, row in enumerate(chunk):
+            item_id = start + offset
+            formatted = format_stage1_text(
                 str(row.get("category") or "laptop"),
                 str(row.get("title") or ""),
                 str(row.get("condition_label") or ""),
                 str(row.get("description") or ""),
             )
-        )
+            lines.append(f"id={item_id}: {formatted}")
+
+        prompt = system_rules + "\n\nListings:\n" + "\n".join(lines)
         for model_name in ("gemini-3.5-flash-lite", "gemini-3.6-flash"):
             try:
                 resp = client.models.generate_content(
@@ -539,13 +552,15 @@ def _gemini_silver_label(rows: list[dict[str, Any]]) -> dict[int, str]:
                     ),
                 )
                 parsed = json.loads(resp.text or "{}")
-                lbl = parsed.get("label")
-                if lbl in STAGE1_LABELS:
-                    out[idx] = lbl
+                for entry in parsed.get("labels", []):
+                    idx_val = entry.get("id")
+                    lbl = entry.get("label")
+                    if isinstance(idx_val, int) and lbl in STAGE1_LABELS:
+                        out[idx_val] = lbl
                 break
             except Exception as exc:
                 msg = str(exc)
-                if "429" in msg or "503" in msg:
+                if "429" in msg or "503" in msg or "Timeout" in msg:
                     time.sleep(1.5)
                     continue
                 break
@@ -604,7 +619,7 @@ def run_silver_label(use_gemini: bool = False, seed: int = 42) -> dict[str, int]
             ambiguous_indices.append(idx)
 
     if use_gemini and ambiguous_indices:
-        batch_rows = [raw_rows[i] for i in ambiguous_indices[:100]]
+        batch_rows = [raw_rows[i] for i in ambiguous_indices]
         gemini_overrides = _gemini_silver_label(batch_rows)
         for offset, label in gemini_overrides.items():
             orig_idx = ambiguous_indices[offset]
