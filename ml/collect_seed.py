@@ -352,13 +352,38 @@ def _harvest_shopgoodwill(client: httpx.Client, target_count: int) -> list[dict[
                 resp = client.post(
                     "https://buyerapi.shopgoodwill.com/api/Search/ItemListing",
                     json={
+                        "isSize": False,
+                        "isWeddingCatagory": False,
+                        "isMultipleCategoryIds": False,
+                        "isFromHeaderSearch": False,
+                        "layout": "",
+                        "isFromHomePage": False,
                         "searchText": query,
+                        "selectedGroup": "",
                         "selectedCategoryIds": "7",
-                        "pageSize": 40,
-                        "page": 1,
+                        "selectedSellerIds": "",
+                        "lowPrice": "0",
+                        "highPrice": "999999",
+                        "searchBuyNowOnly": "",
+                        "searchPickupOnly": "false",
+                        "searchNoPickupOnly": "false",
+                        "searchOneCentShippingOnly": "false",
+                        "searchDescriptions": "false",
+                        "searchClosedAuctions": "false",
+                        "closedAuctionEndingDate": "1/1/1",
+                        "closedAuctionDaysBack": "7",
+                        "searchCanadaShipping": "false",
+                        "searchInternationalShippingOnly": "false",
                         "sortColumn": "1",
-                        "sortDescending": True,
+                        "page": "1",
+                        "pageSize": 40,
+                        "sortDescending": "false",
+                        "savedSearchId": 0,
                         "useBuyerApi": True,
+                        "categoryId": 7,
+                        "categoryLevelNo": "1",
+                        "partNumber": "",
+                        "catIds": "-1,7",
                     },
                     timeout=15.0,
                 )
@@ -417,11 +442,19 @@ def _harvest_gsa(client: httpx.Client, target_count: int) -> list[dict[str, Any]
     except httpx.HTTPError:
         return []
 
+    electronics_re = re.compile(
+        r"\b(laptop|thinkpad|dell|hp|lenovo|macbook|computer|pc|server|gpu|graphics|monitor|camera|sony|canon|nikon|audio|receiver|amplifier|console|tablet|ipad|iphone|electronics|it equipment)\b",
+        re.IGNORECASE,
+    )
     rows = payload if isinstance(payload, list) else (payload.get("Results") or payload.get("results") or payload.get("items") or [])
     collected: list[dict[str, Any]] = []
     for row in rows:
         title = str(row.get("itemName") or row.get("title") or "").strip()
         if not title:
+            continue
+        desc = _strip_html(row.get("itemDesc") or row.get("description"))
+        combined = f"{title} {desc} {row.get('categoryName') or ''}"
+        if not electronics_re.search(combined):
             continue
         ext_id = str(row.get("auctionId") or f"{row.get('saleNo', '')}-{row.get('lotNo', '')}").strip("-")
         collected.append(
@@ -432,7 +465,7 @@ def _harvest_gsa(client: httpx.Client, target_count: int) -> list[dict[str, Any]
                 "category": "laptop",
                 "title": title,
                 "condition_label": row.get("categoryName") or "Government Surplus",
-                "description": _strip_html(row.get("itemDesc") or row.get("description")),
+                "description": desc,
                 "buying_format": "AUCTION",
                 "ask_price": float(str(row.get("currentBid") or row.get("highBidAmount") or 0).replace("$", "").replace(",", "") or 0),
                 "inbound_shipping": 0.0,
@@ -502,7 +535,7 @@ def _gemini_silver_label(rows: list[dict[str, Any]]) -> dict[int, str]:
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
-                        thinking_config=types.ThinkingConfig(thinking_budget=0),
+                        thinking_config=types.ThinkingConfig(thinking_level="MINIMAL"),
                     ),
                 )
                 parsed = json.loads(resp.text or "{}")
@@ -631,6 +664,15 @@ def run_silver_label(use_gemini: bool = False, seed: int = 42) -> dict[str, int]
     return counts
 
 
+def _supabase_admin_headers(key: str, extra: dict[str, str] | None = None) -> dict[str, str]:
+    headers: dict[str, str] = {"apikey": key}
+    if not key.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {key}"
+    if extra:
+        headers.update(extra)
+    return headers
+
+
 def _upsert_comp_cache_supabase(rows: list[dict[str, Any]]) -> None:
     url = (os.getenv("NEXT_PUBLIC_SUPABASE_URL") or "").strip()
     key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
@@ -641,12 +683,13 @@ def _upsert_comp_cache_supabase(rows: list[dict[str, Any]]) -> None:
         resp = client.post(
             endpoint,
             params={"on_conflict": "sku_key"},
-            headers={
-                "apikey": key,
-                "Authorization": f"Bearer {key}",
-                "Content-Type": "application/json",
-                "Prefer": "resolution=merge-duplicates",
-            },
+            headers=_supabase_admin_headers(
+                key,
+                {
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates",
+                },
+            ),
             json=rows,
             timeout=15.0,
         )
@@ -752,10 +795,7 @@ def _fetch_realized_supabase_rows() -> list[dict[str, Any]]:
                     "actual_value": "not.is.null",
                     "limit": "500",
                 },
-                headers={
-                    "apikey": key,
-                    "Authorization": f"Bearer {key}",
-                },
+                headers=_supabase_admin_headers(key),
                 timeout=10.0,
             )
             if resp.status_code != 200:
