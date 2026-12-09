@@ -820,8 +820,147 @@ def _fetch_realized_supabase_rows() -> list[dict[str, Any]]:
         return []
 
 
+def _build_real_exit_rows_from_cohorts(
+    cohorts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Extracts real completed eBay sold transactions archived in soldcomps_cohorts.jsonl."""
+    exit_rows: list[dict[str, Any]] = []
+
+    open_box_re = re.compile(r"\b(open box|mint|like new|brand new|sealed|excellent)\b", re.IGNORECASE)
+    fair_wear_re = re.compile(r"\b(fair|wear|scuff|scratch|dent|read|no ssd|no os|no ram|no charger|no remote)\b", re.IGNORECASE)
+
+    for cohort in cohorts:
+        stats = cohort.get("stats") or {}
+        working_median = float(stats.get("working_median_price") or 0.0)
+        if working_median <= 0:
+            continue
+
+        iqr_ratio = float(stats.get("comp_iqr_ratio") or 0.15)
+        p25 = float(stats.get("working_p25_price") or round(working_median * (1.0 - iqr_ratio * 0.5), 2))
+        p75 = float(stats.get("working_p75_price") or round(working_median * (1.0 + iqr_ratio * 0.5), 2))
+        raw_items = cohort.get("raw_items") or []
+
+        valid_non_boa: list[tuple[dict[str, Any], float]] = []
+        valid_boa: list[tuple[dict[str, Any], float]] = []
+
+        for item in raw_items:
+            title = str(item.get("title") or "").strip()
+            title_lower = title.lower()
+            if not title or any(kw in title_lower for kw in COMP_JUNK_KEYWORDS):
+                continue
+
+            sold = float(item.get("soldPrice") or item.get("sold_price") or item.get("price") or 0.0)
+            ship = float(item.get("shippingPrice") or item.get("shipping_price") or item.get("shipping") or 0.0)
+            landed = sold + ship
+            if not math.isfinite(landed) or landed <= 0:
+                continue
+
+            is_boa = bool(
+                item.get("bestOfferAccepted")
+                or item.get("best_offer_accepted")
+                or item.get("bestOffer")
+            )
+            if is_boa:
+                valid_boa.append((item, landed))
+            else:
+                valid_non_boa.append((item, landed))
+
+        use_boa_fallback = len(valid_non_boa) < 8
+        selected: list[tuple[dict[str, Any], float, bool]] = [
+            (item, landed, False) for item, landed in valid_non_boa
+        ]
+        if use_boa_fallback:
+            selected.extend(
+                (item, landed * 0.88, True) for item, landed in valid_boa
+            )
+
+        for item, effective_landed, is_boa in selected:
+            y_ratio = effective_landed / working_median
+            if y_ratio < 0.60 or y_ratio > 1.40:
+                continue
+
+            title = str(item.get("title") or "")
+            is_mint = bool(open_box_re.search(title))
+            is_fair = bool(fair_wear_re.search(title))
+
+            raw_format = str(item.get("buyingFormat") or "").lower()
+            if is_boa:
+                buying_format = "BEST_OFFER"
+            elif "auction" in raw_format:
+                buying_format = "AUCTION"
+            else:
+                buying_format = "FIXED_PRICE"
+
+            if is_mint and not is_fair:
+                fault_code = "other_modular"
+                parts_cost = 0.0
+                repair_hours = 0.5
+                llm_confidence = 0.94
+                has_power_cord = True
+                powers_on = True
+            elif is_fair:
+                fault_code = (
+                    "missing_storage_ram"
+                    if any(tok in title.lower() for tok in ("no ssd", "no ram", "no os"))
+                    else "cosmetic_hinge_bezel"
+                )
+                parts_cost = round(working_median * 0.08, 2)
+                repair_hours = 1.0
+                llm_confidence = 0.80
+                has_power_cord = "no charger" not in title.lower()
+                powers_on = True
+            else:
+                fault_code = "other_modular"
+                parts_cost = round(working_median * 0.03, 2)
+                repair_hours = 0.75
+                llm_confidence = 0.88
+                has_power_cord = True
+                powers_on = True
+
+            snapshot = {
+                "category": cohort["category"],
+                "normalized_sku_key": cohort["sku_key"],
+                "source": "ebay",
+                "buying_format": buying_format,
+                "predicted_fault_code": fault_code,
+                "repair_tier": "tier_1_modular",
+                "ask_price": round(working_median * 0.28, 2),
+                "inbound_shipping": 14.0,
+                "working_median_price": working_median,
+                "working_p25_price": p25,
+                "working_p75_price": p75,
+                "comp_iqr_ratio": iqr_ratio,
+                "seller_feedback_score": item.get("sellerFeedbackScore") or 50,
+                "seller_feedback_pct": item.get("sellerPositivePercent") or 98.5,
+                "returns_accepted": False,
+                "visual_red_flags": {
+                    "missing_screws": False,
+                    "pry_marks": False,
+                    "liquid_damage": False,
+                    "prior_repair_attempt": False,
+                },
+                "has_power_cord": has_power_cord,
+                "powers_on_evidence": powers_on,
+                "photo_count": 4,
+                "llm_confidence": llm_confidence,
+                "est_parts_cost_total": parts_cost,
+                "est_repair_hours": repair_hours,
+            }
+            feat = snapshot_to_stage3_features(snapshot)
+            exit_rows.append(
+                {
+                    **feat,
+                    "y_ratio": round(y_ratio, 4),
+                    "sample_weight": 1.0,
+                    "is_bootstrap_prior": False,
+                }
+            )
+
+    return exit_rows
+
+
 def run_build_stage3_seed(seed: int = 42, target_fix_rows: int = 360) -> tuple[Path, Path]:
-    """Builds Stage 3 tabular seed CSVs (bootstrap priors + any realized Supabase outcomes)."""
+    """Builds Stage 3 tabular seed CSVs (real SoldComps transactions for exit + priors for fix)."""
     _ensure_data_dir()
     rng = random.Random(seed)
     np_rng = np.random.default_rng(seed)
@@ -859,7 +998,9 @@ def run_build_stage3_seed(seed: int = 42, target_fix_rows: int = 360) -> tuple[P
     }
 
     fix_rows: list[dict[str, Any]] = []
-    exit_rows: list[dict[str, Any]] = []
+    real_exit_rows = _build_real_exit_rows_from_cohorts(cohorts) if cohorts else []
+    exit_rows: list[dict[str, Any]] = list(real_exit_rows)
+    use_synthetic_exit_fallback = len(real_exit_rows) == 0
 
     fault_list = list(fault_prior_probs.keys())
     platforms = ["ebay", "ebay", "ebay", "shopgoodwill", "gsa_auctions"]
@@ -949,17 +1090,17 @@ def run_build_stage3_seed(seed: int = 42, target_fix_rows: int = 360) -> tuple[P
             }
         )
 
-        # Exit dispersion row (realized ratio around 0.95 with IQR spread)
-        spread = max(0.04, iqr_ratio * 0.55)
-        y_ratio = float(np.clip(np_rng.normal(loc=0.95, scale=spread), 0.65, 1.25))
-        exit_rows.append(
-            {
-                **feat,
-                "y_ratio": round(y_ratio, 4),
-                "sample_weight": 1.0,
-                "is_bootstrap_prior": True,
-            }
-        )
+        if use_synthetic_exit_fallback:
+            spread = max(0.04, iqr_ratio * 0.55)
+            y_ratio = float(np.clip(np_rng.normal(loc=0.95, scale=spread), 0.65, 1.25))
+            exit_rows.append(
+                {
+                    **feat,
+                    "y_ratio": round(y_ratio, 4),
+                    "sample_weight": 1.0,
+                    "is_bootstrap_prior": True,
+                }
+            )
 
     # Append any closed-loop realized rows from Supabase with 5x weight
     for pred in _fetch_realized_supabase_rows():

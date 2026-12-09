@@ -19,7 +19,7 @@ from sklearn.metrics import (
     mean_absolute_percentage_error,
     roc_auc_score,
 )
-from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, train_test_split
 import xgboost as xgb
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -205,21 +205,49 @@ def train_stage3_models(
         X_exit, y_exit, w_exit, test_size=0.20, random_state=seed
     )
 
+    lgb_base_params: dict[str, Any] = {
+        "objective": "quantile",
+        "max_depth": 4,
+        "num_leaves": 12,
+        "min_child_samples": 25,
+        "subsample": 0.8,
+        "subsample_freq": 1,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 2.0,
+        "learning_rate": 0.05,
+        "n_estimators": 120,
+        "random_state": seed,
+        "verbose": -1,
+    }
+
+    # Compute 5-fold OOF CQR conformal margin on training set for calibrated 80% coverage
+    n_cqr_splits = min(5, max(2, len(X_ex_tr) // 20))
+    kf = KFold(n_splits=n_cqr_splits, shuffle=True, random_state=seed)
+    oof_p20 = np.zeros(len(X_ex_tr), dtype=float)
+    oof_p80 = np.zeros(len(X_ex_tr), dtype=float)
+    for f_tr, f_val in kf.split(X_ex_tr):
+        m_lo = lgb.LGBMRegressor(**lgb_base_params, alpha=0.20)
+        m_lo.fit(X_ex_tr.iloc[f_tr], y_ex_tr[f_tr], sample_weight=w_ex_tr[f_tr])
+        oof_p20[f_val] = m_lo.predict(X_ex_tr.iloc[f_val])
+
+        m_hi = lgb.LGBMRegressor(**lgb_base_params, alpha=0.80)
+        m_hi.fit(X_ex_tr.iloc[f_tr], y_ex_tr[f_tr], sample_weight=w_ex_tr[f_tr])
+        oof_p80[f_val] = m_hi.predict(X_ex_tr.iloc[f_val])
+
+    cqr_scores = np.maximum(oof_p20 - y_ex_tr, y_ex_tr - oof_p80)
+    cqr_q = min(1.0, 0.80 * (1.0 + 1.0 / max(1, len(cqr_scores))))
+    exit_cqr_margin = max(0.0, float(np.quantile(cqr_scores, cqr_q)))
+
+    calibrator_payload["exit_cqr_margin"] = round(exit_cqr_margin, 6)
+    calibrator_path.write_text(
+        json.dumps(calibrator_payload, indent=2), encoding="utf-8"
+    )
+
     quantile_preds: dict[str, np.ndarray] = {}
-    lgb_importances: dict[str, float] = {}
+    lgb_importances: dict[str, int] = {}
 
     for alpha, tag in ((0.20, "p20"), (0.50, "p50"), (0.80, "p80")):
-        model = lgb.LGBMRegressor(
-            objective="quantile",
-            alpha=alpha,
-            max_depth=4,
-            num_leaves=15,
-            min_child_samples=15,
-            learning_rate=0.05,
-            n_estimators=200,
-            random_state=seed,
-            verbose=-1,
-        )
+        model = lgb.LGBMRegressor(**lgb_base_params, alpha=alpha)
         model.fit(X_ex_tr, y_ex_tr, sample_weight=w_ex_tr)
         model.booster_.save_model(str(models_dir / f"exit_ratio_{tag}.txt"))
         quantile_preds[tag] = model.predict(X_ex_val)
@@ -230,11 +258,14 @@ def train_stage3_models(
             }
 
     p50_pred = quantile_preds["p50"]
-    p20_pred = np.minimum(quantile_preds["p20"], p50_pred)
-    p80_pred = np.maximum(quantile_preds["p80"], p50_pred)
+    raw_p20_pred = np.minimum(quantile_preds["p20"], p50_pred)
+    raw_p80_pred = np.maximum(quantile_preds["p80"], p50_pred)
+    p20_pred = np.minimum(raw_p20_pred - exit_cqr_margin, p50_pred)
+    p80_pred = np.maximum(raw_p80_pred + exit_cqr_margin, p50_pred)
 
     mae_ratio = float(mean_absolute_error(y_ex_val, p50_pred))
     mape_ratio = float(mean_absolute_percentage_error(y_ex_val, p50_pred))
+    coverage_80_raw = float(np.mean((y_ex_val >= raw_p20_pred) & (y_ex_val <= raw_p80_pred)))
     coverage_80 = float(np.mean((y_ex_val >= p20_pred) & (y_ex_val <= p80_pred)))
 
     eval_report = {
@@ -242,6 +273,7 @@ def train_stage3_models(
             "train_rows": len(X_tr),
             "val_rows": len(X_val),
             "used_platt": bool(used_platt),
+            "best_calibration_method": "oof_platt" if used_platt else "raw_xgb",
             "raw_brier": round(raw_brier, 6),
             "platt_brier": round(platt_brier, 6),
             "sklearn_cv_brier": round(sklearn_cal_brier, 6),
@@ -259,6 +291,8 @@ def train_stage3_models(
             "val_rows": len(X_ex_val),
             "p50_mae_ratio": round(mae_ratio, 6),
             "p50_mape": round(mape_ratio, 6),
+            "exit_cqr_margin": round(exit_cqr_margin, 6),
+            "coverage_p20_p80_raw": round(coverage_80_raw, 4),
             "coverage_p20_p80": round(coverage_80, 4),
             "feature_importances": dict(
                 sorted(lgb_importances.items(), key=lambda kv: -kv[1])
@@ -303,9 +337,10 @@ def predict_stage3_without_sklearn(
     p50_model = lgb.Booster(model_file=str(models_dir / "exit_ratio_p50.txt"))
     p80_model = lgb.Booster(model_file=str(models_dir / "exit_ratio_p80.txt"))
 
+    cqr_margin = float(cal.get("exit_cqr_margin", 0.0))
     ratio_p50 = p50_model.predict(df)
-    ratio_p20 = np.minimum(p20_model.predict(df), ratio_p50)
-    ratio_p80 = np.maximum(p80_model.predict(df), ratio_p50)
+    ratio_p20 = np.minimum(p20_model.predict(df) - cqr_margin, ratio_p50)
+    ratio_p80 = np.maximum(p80_model.predict(df) + cqr_margin, ratio_p50)
 
     return {
         "p_fix": p_fix,
