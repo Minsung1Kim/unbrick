@@ -40,3 +40,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python & ml artifacts (keep ml/reports/*.json tracked)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+ml/data/
+ml/*.pt
+ml/*.bin
+models/
