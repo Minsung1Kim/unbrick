@@ -205,14 +205,42 @@ export async function searchShopGoodwill(
 
   await waitForRateLimit();
 
+  const catId = params.selectedCategoryIds ?? '7';
+  const catNumeric = Number.parseInt(catId, 10) || 7;
+  const pageSize = Math.min(Math.max(1, params.pageSize ?? 40), 40);
   const payload = {
+    isSize: false,
+    isWeddingCatagory: false,
+    isMultipleCategoryIds: false,
+    isFromHeaderSearch: false,
+    layout: '',
+    isFromHomePage: false,
     searchText: params.searchText,
-    selectedCategoryIds: params.selectedCategoryIds ?? '7',
-    pageSize: Math.min(Math.max(1, params.pageSize ?? 40), 40),
-    page: 1,
+    selectedGroup: '',
+    selectedCategoryIds: catId,
+    selectedSellerIds: '',
+    lowPrice: '0',
+    highPrice: '999999',
+    searchBuyNowOnly: '',
+    searchPickupOnly: 'false',
+    searchNoPickupOnly: 'false',
+    searchOneCentShippingOnly: 'false',
+    searchDescriptions: 'false',
+    searchClosedAuctions: params.includeClosedAuctions ? 'true' : 'false',
+    closedAuctionEndingDate: '1/1/1',
+    closedAuctionDaysBack: '7',
+    searchCanadaShipping: 'false',
+    searchInternationalShippingOnly: 'false',
     sortColumn: '1',
-    sortDescending: true,
-    ...(params.includeClosedAuctions ? { closedAuctionDaysBack: 7 } : {}),
+    page: '1',
+    pageSize,
+    sortDescending: 'false',
+    savedSearchId: 0,
+    useBuyerApi: true,
+    categoryId: catNumeric,
+    categoryLevelNo: '1',
+    partNumber: '',
+    catIds: `-1,${catId}`,
   };
 
   const response = await fetch(SHOPGOODWILL_SEARCH_URL, {
