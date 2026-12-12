@@ -1,0 +1,29 @@
+{
+  "splits": {
+    "train": 544,
+    "val": 150,
+    "gold_test": 250
+  },
+  "distilbert": {
+    "model_name": "distilbert-base-uncased",
+    "device_used": "cuda",
+    "export_dir": "/content/unbrick/models/distilbert_int8",
+    "onnx_file": "model_quantized.onnx",
+    "onnx_size_mb": 64.29,
+    "cpu_latency_p50_ms": 223.98,
+    "cpu_latency_p95_ms": 298.25,
+    "gold_metrics": {
+      "pass_recall_at_0_30": 0.973,
+      "filter_rate_at_0_30": 0.076,
+      "pass_recall_at_tuned": 0.9459,
+      "filter_rate_at_tuned": 0.124,
+      "tuned_threshold": 0.464,
+      "macro_f1": 0.3241,
+      "roc_auc": 0.7667
+    },
+    "val_sweep": {
+      "tuned_threshold": 0.464,
+      "val_binary_f1": 0.8872
+    }
+  }
+}

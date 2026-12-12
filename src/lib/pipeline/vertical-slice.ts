@@ -11,12 +11,19 @@ import {
 import {
   getEbayItemDetail,
   searchEbayWatchlist,
+  type NormalizedEbaySummary,
 } from '../integrations/ebay';
 import {
   triageListingWithGemini,
   type Stage2Diagnosis,
 } from '../integrations/gemini';
 import { getOrFetchIfixitGuide } from '../integrations/ifixit';
+import {
+  getStage1PassThreshold,
+  isModalConfigured,
+  scoreStage1WithModal,
+  scoreStage3WithModal,
+} from '../integrations/modal';
 import {
   canonicalizeSkuForCompCache,
   getOrFetchSoldComps,
@@ -50,6 +57,7 @@ export interface VerticalSliceSummary {
   skippedDuplicates: number;
   buyCandidates: number;
   needsVerify: number;
+  stage1Rejected: number;
   stage2Rejected: number;
   soldCompsCallsUsed: number;
   compSkippedForQuotaCap: number;
@@ -101,6 +109,7 @@ async function fetchLiveCandidates(
   userId: string,
   limit: number,
   userSettings: UserGuardrailSettings,
+  summary: VerticalSliceSummary,
 ): Promise<PipelineListingCandidate[]> {
   const supabase = createAdminClient();
   const { data: watchlists } = await supabase
@@ -130,52 +139,165 @@ async function fetchLiveCandidates(
           },
         ];
 
-  const collected: PipelineListingCandidate[] = [];
+  const pass1Items: Array<{
+    summary: NormalizedEbaySummary;
+    category: DeviceCategory;
+    watchlistId: string | null;
+  }> = [];
   const seenExternalIds = new Set<string>();
 
   for (const rule of rules) {
-    if (collected.length >= limit) break;
+    if (pass1Items.length >= limit) break;
     const searchRes = await searchEbayWatchlist({
       queryText: rule.query_text,
       category: rule.category,
       categoryId: rule.external_category_id ?? undefined,
       maxAskPrice: Number(rule.max_ask_price),
       zipCode: userSettings.zipCode,
-      limit: Math.min(25, limit - collected.length),
+      limit: Math.min(25, limit - pass1Items.length),
     });
 
-    for (const summary of searchRes.items) {
-      if (collected.length >= limit) break;
-      if (seenExternalIds.has(summary.externalId)) continue;
-      seenExternalIds.add(summary.externalId);
-
-      let descriptionText = summary.shortDescription ?? '';
-      let returnsAccepted = false;
-      let mergedImages = summary.imageUrls;
-
-      try {
-        const detail = await getEbayItemDetail(summary.externalId);
-        descriptionText = detail.descriptionText || descriptionText;
-        returnsAccepted = detail.returnsAccepted;
-        if (detail.additionalImages.length > 0) {
-          mergedImages = Array.from(
-            new Set([...summary.imageUrls, ...detail.additionalImages]),
-          );
-        }
-      } catch {
-        // Proceed gracefully with Pass 1 summary when Pass 2 detail hydration fails.
-      }
-
-      collected.push({
-        ...summary,
-        source: 'ebay',
-        watchlistId: rule.id,
-        imageUrls: mergedImages,
+    for (const itemSummary of searchRes.items) {
+      if (pass1Items.length >= limit) break;
+      if (seenExternalIds.has(itemSummary.externalId)) continue;
+      seenExternalIds.add(itemSummary.externalId);
+      pass1Items.push({
+        summary: itemSummary,
         category: rule.category,
-        descriptionText,
-        returnsAccepted,
+        watchlistId: rule.id,
       });
     }
+  }
+
+  if (pass1Items.length === 0) {
+    return [];
+  }
+
+  // Deduplicate against existing DB listings before Modal Stage 1 & Pass 2 hydration
+  const { data: existingRows } = await supabase
+    .from('listings')
+    .select('external_id')
+    .eq('user_id', userId)
+    .eq('source', 'ebay')
+    .in(
+      'external_id',
+      pass1Items.map((p) => p.summary.externalId),
+    );
+  const existingIds = new Set(
+    ((existingRows ?? []) as Array<{ external_id: string }>).map(
+      (r) => r.external_id,
+    ),
+  );
+
+  const stage1MetaById = new Map<
+    string,
+    { label: string; passProb: number; pass: boolean }
+  >();
+
+  if (isModalConfigured()) {
+    const uncachedItems = pass1Items.filter(
+      (p) => !existingIds.has(p.summary.externalId),
+    );
+    if (uncachedItems.length > 0) {
+      try {
+        const s1Res = await scoreStage1WithModal(
+          uncachedItems.map((p) => ({
+            category: p.category,
+            title: p.summary.title,
+            condition_desc: p.summary.conditionLabel,
+            description: p.summary.shortDescription,
+          })),
+          getStage1PassThreshold(),
+        );
+        uncachedItems.forEach((entry, idx) => {
+          const pred = s1Res.predictions[idx];
+          if (pred) {
+            stage1MetaById.set(entry.summary.externalId, {
+              label: pred.predicted_label,
+              passProb: pred.pass_prob,
+              pass: pred.pass_stage1,
+            });
+          }
+        });
+      } catch (modalErr) {
+        summary.errors.push(
+          `Modal Stage 1 pre-filter skipped: ${
+            modalErr instanceof Error ? modalErr.message : String(modalErr)
+          }`,
+        );
+      }
+    }
+  }
+
+  const collected: PipelineListingCandidate[] = [];
+
+  for (const entry of pass1Items) {
+    const itemSummary = entry.summary;
+    const s1 = stage1MetaById.get(itemSummary.externalId);
+
+    if (s1 && !s1.pass) {
+      // Persist Stage 1 reject without hydrating Pass 2 or calling Gemini/SoldComps.
+      await supabase.from('listings').upsert(
+        {
+          user_id: userId,
+          watchlist_id: entry.watchlistId,
+          source: 'ebay',
+          external_id: itemSummary.externalId,
+          source_url: itemSummary.sourceUrl,
+          category: entry.category,
+          title: itemSummary.title,
+          raw_description: itemSummary.shortDescription ?? '',
+          condition_label: itemSummary.conditionLabel,
+          buying_format: itemSummary.buyingFormat,
+          ask_price: itemSummary.askPrice,
+          inbound_shipping: itemSummary.inboundShipping,
+          bid_count: itemSummary.bidCount,
+          ends_at: itemSummary.endsAt,
+          seller_username: itemSummary.sellerUsername,
+          seller_feedback_score: itemSummary.sellerFeedbackScore,
+          seller_feedback_pct: itemSummary.sellerFeedbackPct,
+          returns_accepted: false,
+          image_urls: itemSummary.imageUrls,
+          status: 'stage1_rejected',
+          stage1_label: s1.label,
+          stage1_pass_prob: Number(s1.passProb.toFixed(4)),
+          is_demo: false,
+        },
+        { onConflict: 'user_id,source,external_id', ignoreDuplicates: true },
+      );
+      summary.stage1Rejected += 1;
+      continue;
+    }
+
+    let descriptionText = itemSummary.shortDescription ?? '';
+    let returnsAccepted = false;
+    let mergedImages = itemSummary.imageUrls;
+
+    try {
+      const detail = await getEbayItemDetail(itemSummary.externalId);
+      descriptionText = detail.descriptionText || descriptionText;
+      returnsAccepted = detail.returnsAccepted;
+      if (detail.additionalImages.length > 0) {
+        mergedImages = Array.from(
+          new Set([...itemSummary.imageUrls, ...detail.additionalImages]),
+        );
+      }
+    } catch {
+      // Proceed gracefully with Pass 1 summary when Pass 2 detail hydration fails.
+    }
+
+    collected.push({
+      ...itemSummary,
+      source: 'ebay',
+      watchlistId: entry.watchlistId,
+      imageUrls: mergedImages,
+      category: entry.category,
+      descriptionText,
+      returnsAccepted,
+      stage1Label: s1?.label ?? null,
+      stage1PassProb:
+        s1 !== undefined ? Number(s1.passProb.toFixed(4)) : null,
+    });
   }
 
   return collected;
@@ -229,17 +351,13 @@ export async function runVerticalSlice(
     params.userId,
   );
 
-  const candidates =
-    sourceMode === 'live'
-      ? await fetchLiveCandidates(params.userId, limit, userSettings)
-      : EBAY_PENDING_FIXTURES.slice(0, limit);
-
   const summary: VerticalSliceSummary = {
     sourceMode,
     processedCount: 0,
     skippedDuplicates: 0,
     buyCandidates: 0,
     needsVerify: 0,
+    stage1Rejected: 0,
     stage2Rejected: 0,
     soldCompsCallsUsed: 0,
     compSkippedForQuotaCap: 0,
@@ -247,6 +365,11 @@ export async function runVerticalSlice(
     ifixitHits: 0,
     errors: [],
   };
+
+  const candidates =
+    sourceMode === 'live'
+      ? await fetchLiveCandidates(params.userId, limit, userSettings, summary)
+      : EBAY_PENDING_FIXTURES.slice(0, limit);
 
   if (candidates.length === 0) {
     return summary;
@@ -315,6 +438,8 @@ export async function runVerticalSlice(
             returns_accepted: candidate.returnsAccepted,
             image_urls: candidate.imageUrls,
             status: 'ingested',
+            stage1_label: candidate.stage1Label ?? null,
+            stage1_pass_prob: candidate.stage1PassProb ?? null,
             is_demo: false,
           })
           .select('id')
@@ -459,10 +584,74 @@ export async function runVerticalSlice(
         nextStatus = 'needs_verify';
       } else {
         const workingMedian = compData.workingMedianPrice;
-        const stage3 = STAGE3_HEURISTIC_V0(
+        const heuristic = STAGE3_HEURISTIC_V0(
           diagnosis.repair_tier,
           workingMedian,
         );
+
+        const featureSnapshot = {
+          category: diagnosis.category,
+          normalized_sku_key: diagnosis.normalized_sku_key,
+          canonical_comp_sku_key: compData.skuKey,
+          repair_tier: diagnosis.repair_tier,
+          predicted_fault_code: diagnosis.predicted_fault_code,
+          est_parts_cost_total: estPartsCostTotal,
+          est_parts_count: diagnosis.est_parts_needed.length,
+          est_repair_hours: diagnosis.est_repair_hours,
+          ask_price: candidate.askPrice,
+          inbound_shipping: candidate.inboundShipping,
+          working_median_price: workingMedian,
+          source: candidateSource,
+          buying_format: candidate.buyingFormat,
+          bid_count: candidate.bidCount,
+          seller_feedback_score: candidate.sellerFeedbackScore,
+          seller_feedback_pct: candidate.sellerFeedbackPct,
+          returns_accepted: candidate.returnsAccepted,
+          photo_count: candidate.imageUrls.length,
+          visual_red_flags: diagnosis.visual_red_flags,
+          has_power_cord: diagnosis.has_power_cord,
+          powers_on_evidence: diagnosis.powers_on_evidence,
+          llm_confidence: diagnosis.confidence,
+          working_p25_price: compData.workingP25Price,
+          working_p75_price: compData.workingP75Price,
+          comp_sample_size: compData.sampleSize,
+          non_boa_count: compData.nonBoaCount,
+          comp_source_provider: compData.sourceProvider,
+        };
+
+        let modelVersion: string = heuristic.modelVersion;
+        let isBootstrapPrior = true;
+        let pFixCalibrated = heuristic.pFixCalibrated;
+        let predictedExitPrice = heuristic.predictedExitPrice;
+        let predictedExitP20 =
+          compData.workingP20Price !== null && compData.workingP20Price > 0
+            ? round2(0.95 * compData.workingP20Price)
+            : null;
+        let predictedExitP80 =
+          compData.workingP80Price !== null && compData.workingP80Price > 0
+            ? round2(0.95 * compData.workingP80Price)
+            : null;
+
+        if (isModalConfigured()) {
+          try {
+            const modalStage3 = await scoreStage3WithModal([featureSnapshot]);
+            const pred = modalStage3.predictions[0];
+            if (pred) {
+              modelVersion = modalStage3.model_version || 'stage3_v1';
+              isBootstrapPrior = false;
+              pFixCalibrated = Math.min(1, Math.max(0, pred.p_fix));
+              predictedExitPrice = round2(workingMedian * pred.exit_ratio_p50);
+              predictedExitP20 = round2(workingMedian * pred.exit_ratio_p20);
+              predictedExitP80 = round2(workingMedian * pred.exit_ratio_p80);
+            }
+          } catch (modalErr) {
+            summary.errors.push(
+              `Modal Stage 3 fallback to heuristic_v0 for ${candidate.externalId}: ${
+                modalErr instanceof Error ? modalErr.message : String(modalErr)
+              }`,
+            );
+          }
+        }
 
         const econ = evaluateUnitEconomics(
           {
@@ -472,8 +661,8 @@ export async function runVerticalSlice(
             estPartsCostTotal,
             estRepairHours: diagnosis.est_repair_hours,
             workingMedianPrice: workingMedian,
-            predictedExitPrice: stage3.predictedExitPrice,
-            pFixCalibrated: stage3.pFixCalibrated,
+            predictedExitPrice,
+            pFixCalibrated,
             partOutFloorEst: compData.partOutFloorEst,
             hardDisqualifiers: diagnosis.hard_disqualifiers,
             repairTier: diagnosis.repair_tier,
@@ -490,25 +679,16 @@ export async function runVerticalSlice(
           ? Math.min(9.9999, Number(econ.costToMedianRatio.toFixed(4)))
           : 9.9999;
 
-        const predictedExitP20 =
-          compData.workingP20Price !== null && compData.workingP20Price > 0
-            ? round2(0.95 * compData.workingP20Price)
-            : null;
-        const predictedExitP80 =
-          compData.workingP80Price !== null && compData.workingP80Price > 0
-            ? round2(0.95 * compData.workingP80Price)
-            : null;
-
         const { error: valErr } = await supabase.from('valuations').upsert(
           {
             listing_id: listingId,
             user_id: params.userId,
             comp_sku_key: compData.skuKey,
             working_median_price: workingMedian,
-            predicted_exit_price: stage3.predictedExitPrice,
+            predicted_exit_price: predictedExitPrice,
             predicted_exit_p20: predictedExitP20,
             predicted_exit_p80: predictedExitP80,
-            p_fix_calibrated: stage3.pFixCalibrated,
+            p_fix_calibrated: pFixCalibrated,
             target_channel: econ.targetChannel,
             est_channel_fee: econ.estChannelFee,
             est_outbound_shipping: econ.estOutboundShipping,
@@ -535,47 +715,16 @@ export async function runVerticalSlice(
           throw new Error(`Failed to persist valuation: ${valErr.message}`);
         }
 
-        const featureSnapshot = {
-          category: diagnosis.category,
-          normalized_sku_key: diagnosis.normalized_sku_key,
-          canonical_comp_sku_key: compData.skuKey,
-          repair_tier: diagnosis.repair_tier,
-          predicted_fault_code: diagnosis.predicted_fault_code,
-          est_parts_cost_total: estPartsCostTotal,
-          est_parts_count: diagnosis.est_parts_needed.length,
-          est_repair_hours: diagnosis.est_repair_hours,
-          ask_price: candidate.askPrice,
-          inbound_shipping: candidate.inboundShipping,
-          working_median_price: workingMedian,
-          source: candidateSource,
-          buying_format: candidate.buyingFormat,
-          bid_count: candidate.bidCount,
-          seller_feedback_score: candidate.sellerFeedbackScore,
-          seller_feedback_pct: candidate.sellerFeedbackPct,
-          returns_accepted: candidate.returnsAccepted,
-          photo_count: candidate.imageUrls.length,
-          visual_red_flags: diagnosis.visual_red_flags,
-          has_power_cord: diagnosis.has_power_cord,
-          powers_on_evidence: diagnosis.powers_on_evidence,
-          llm_confidence: diagnosis.confidence,
-          ifixit_guide_id: ifixitGuideId,
-          working_p25_price: compData.workingP25Price,
-          working_p75_price: compData.workingP75Price,
-          comp_sample_size: compData.sampleSize,
-          non_boa_count: compData.nonBoaCount,
-          comp_source_provider: compData.sourceProvider,
-        };
-
         // Guard against duplicate audit rows when re-processing an ingested listing.
         const { error: deletePredErr } = await supabase
           .from('model_predictions')
           .delete()
           .eq('listing_id', listingId)
-          .eq('model_version', stage3.modelVersion);
+          .eq('model_version', modelVersion);
 
         if (deletePredErr) {
           throw new Error(
-            `Failed to clear prior heuristic predictions: ${deletePredErr.message}`,
+            `Failed to clear prior model predictions: ${deletePredErr.message}`,
           );
         }
 
@@ -586,20 +735,20 @@ export async function runVerticalSlice(
               listing_id: listingId,
               user_id: params.userId,
               model_name: 'fix_prob',
-              model_version: stage3.modelVersion,
+              model_version: modelVersion,
               feature_snapshot: featureSnapshot,
-              predicted_value: stage3.pFixCalibrated,
-              is_bootstrap_prior: true,
+              predicted_value: pFixCalibrated,
+              is_bootstrap_prior: isBootstrapPrior,
               is_demo: false,
             },
             {
               listing_id: listingId,
               user_id: params.userId,
               model_name: 'exit_price',
-              model_version: stage3.modelVersion,
+              model_version: modelVersion,
               feature_snapshot: featureSnapshot,
-              predicted_value: stage3.predictedExitPrice,
-              is_bootstrap_prior: true,
+              predicted_value: predictedExitPrice,
+              is_bootstrap_prior: isBootstrapPrior,
               is_demo: false,
             },
           ]);

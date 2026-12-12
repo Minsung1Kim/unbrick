@@ -8,6 +8,9 @@ const {
   mockGetOrFetchSoldComps,
   mockSearchEbayWatchlist,
   mockGetEbayItemDetail,
+  mockIsModalConfigured,
+  mockScoreStage1WithModal,
+  mockScoreStage3WithModal,
 } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
   mockCreateAdminClient: vi.fn(),
@@ -16,10 +19,20 @@ const {
   mockGetOrFetchSoldComps: vi.fn(),
   mockSearchEbayWatchlist: vi.fn(),
   mockGetEbayItemDetail: vi.fn(),
+  mockIsModalConfigured: vi.fn(() => false),
+  mockScoreStage1WithModal: vi.fn(),
+  mockScoreStage3WithModal: vi.fn(),
 }));
 
 vi.mock('../../supabase/admin', () => ({
   createAdminClient: mockCreateAdminClient,
+}));
+
+vi.mock('../../integrations/modal', () => ({
+  isModalConfigured: mockIsModalConfigured,
+  getStage1PassThreshold: () => 0.3,
+  scoreStage1WithModal: mockScoreStage1WithModal,
+  scoreStage3WithModal: mockScoreStage3WithModal,
 }));
 
 vi.mock('../../integrations/ebay', () => ({
@@ -77,6 +90,7 @@ function makeDiagnosis(overrides: Partial<Stage2Diagnosis> = {}): Stage2Diagnosi
 
 interface RecordedWrites {
   listingsInserts: Array<Record<string, unknown>>;
+  listingsUpserts: Array<Record<string, unknown>>;
   listingsUpdates: Array<Record<string, unknown>>;
   diagnosesUpserts: Array<Record<string, unknown>>;
   valuationsUpserts: Array<Record<string, unknown>>;
@@ -89,6 +103,7 @@ function setupSupabaseMock(
 ): RecordedWrites {
   const writes: RecordedWrites = {
     listingsInserts: [],
+    listingsUpserts: [],
     listingsUpdates: [],
     diagnosesUpserts: [],
     valuationsUpserts: [],
@@ -152,6 +167,10 @@ function setupSupabaseMock(
                 single: async () => ({ data: { id }, error: null }),
               }),
             };
+          },
+          upsert: async (payload: Record<string, unknown>) => {
+            writes.listingsUpserts.push(payload);
+            return { error: null };
           },
           update: (payload: Record<string, unknown>) => {
             writes.listingsUpdates.push(payload);
@@ -217,6 +236,10 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
     mockGetOrFetchSoldComps.mockReset();
     mockSearchEbayWatchlist.mockReset();
     mockGetEbayItemDetail.mockReset();
+    mockIsModalConfigured.mockReset();
+    mockIsModalConfigured.mockReturnValue(false);
+    mockScoreStage1WithModal.mockReset();
+    mockScoreStage3WithModal.mockReset();
     delete process.env.EBAY_CLIENT_ID;
     delete process.env.EBAY_CLIENT_SECRET;
   });
@@ -412,6 +435,7 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
       skippedDuplicates: 0,
       buyCandidates: 1,
       needsVerify: 0,
+      stage1Rejected: 0,
       stage2Rejected: 0,
       soldCompsCallsUsed: 1,
       compSkippedForQuotaCap: 0,
@@ -457,7 +481,6 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
           returns_accepted: false,
           photo_count: 0,
           est_parts_count: 1,
-          ifixit_guide_id: 145678,
           working_p25_price: 295,
           working_p75_price: 345,
           comp_sample_size: 15,
@@ -572,6 +595,226 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
     expect(writes.listingsInserts[0]).toMatchObject({
       watchlist_id: 'watchlist-uuid-1',
       external_id: 'v1|expired|0',
+    });
+  });
+
+  it('pre-filters Pass 1 items via Modal Stage 1 and scores Tier-1 items via Modal Stage 3', async () => {
+    process.env.EBAY_CLIENT_ID = 'ebay-id';
+    process.env.EBAY_CLIENT_SECRET = 'ebay-secret';
+    mockIsModalConfigured.mockReturnValue(true);
+
+    const writes = setupSupabaseMock();
+
+    mockSearchEbayWatchlist.mockResolvedValueOnce({
+      total: 2,
+      limit: 25,
+      offset: 0,
+      items: [
+        {
+          externalId: 'v1|junk-box|0',
+          sourceUrl: 'https://www.ebay.com/itm/111',
+          title: 'ThinkPad T14 Empty Box Only',
+          conditionLabel: 'For parts or not working',
+          buyingFormat: 'FIXED_PRICE',
+          askPrice: 20,
+          inboundShipping: 5,
+          bidCount: 0,
+          endsAt: null,
+          sellerUsername: 's1',
+          sellerFeedbackScore: 50,
+          sellerFeedbackPct: 98.0,
+          imageUrls: [],
+          shortDescription: 'Cardboard box only',
+        },
+        {
+          externalId: 'v1|pass-t14|0',
+          sourceUrl: 'https://www.ebay.com/itm/222',
+          title: 'Lenovo ThinkPad T14 Gen 2 Cracked Screen',
+          conditionLabel: 'For parts or not working',
+          buyingFormat: 'FIXED_PRICE',
+          askPrice: 68,
+          inboundShipping: 14,
+          bidCount: 0,
+          endsAt: null,
+          sellerUsername: 's2',
+          sellerFeedbackScore: 1200,
+          sellerFeedbackPct: 99.6,
+          imageUrls: [],
+          shortDescription: 'Boots to BIOS',
+        },
+      ],
+    });
+
+    mockScoreStage1WithModal.mockResolvedValueOnce({
+      model_version: 'distilbert_int8_v1',
+      threshold: 0.3,
+      predictions: [
+        {
+          pass_prob: 0.03,
+          predicted_label: 'JUNK_ACCESSORY',
+          pass_stage1: false,
+          probs: { JUNK_ACCESSORY: 0.94, PASS_CANDIDATE: 0.03 },
+        },
+        {
+          pass_prob: 0.91,
+          predicted_label: 'PASS_CANDIDATE',
+          pass_stage1: true,
+          probs: { PASS_CANDIDATE: 0.91 },
+        },
+      ],
+    });
+
+    mockGetEbayItemDetail.mockResolvedValueOnce({
+      itemId: 'v1|pass-t14|0',
+      descriptionText: 'Boots cleanly to BIOS, cracked LCD.',
+      conditionDescription: null,
+      additionalImages: [],
+      localizedAspects: [],
+      returnsAccepted: false,
+    });
+
+    mockTriageListingWithGemini.mockResolvedValueOnce({
+      diagnosis: makeDiagnosis(),
+      llmModelId: 'gemini-3.5-flash-lite',
+      rawJson: {},
+      imagesAttached: 0,
+    });
+    mockGetOrFetchIfixitGuide.mockResolvedValueOnce(null);
+    mockGetOrFetchSoldComps.mockResolvedValueOnce({
+      source: 'api',
+      stale: false,
+      quotaExhausted: false,
+      data: {
+        skuKey: 'laptop::lenovo_thinkpad_t14_gen2_i5',
+        category: 'laptop',
+        queryUsed: 'Lenovo ThinkPad T14 Gen 2',
+        sampleSize: 15,
+        nonBoaCount: 15,
+        workingMedianPrice: 320,
+        workingP20Price: 288,
+        workingP25Price: 295,
+        workingP75Price: 345,
+        workingP80Price: 355,
+        compIqrRatio: 0.1563,
+        boaCount: 0,
+        boaRatio: 0,
+        partOutFloorEst: null,
+        rawCompStats: {},
+        sourceProvider: 'soldcomps',
+        fetchedAt: '2026-06-01T12:00:00.000Z',
+        expiresAt: '2026-06-08T12:00:00.000Z',
+      },
+    });
+
+    mockScoreStage3WithModal.mockResolvedValueOnce({
+      model_version: 'stage3_v1',
+      predictions: [
+        {
+          p_fix: 0.87,
+          p_fix_raw: 0.86,
+          exit_ratio_p20: 0.88,
+          exit_ratio_p50: 0.97,
+          exit_ratio_p80: 1.05,
+        },
+      ],
+    });
+
+    const summary = await runVerticalSlice({
+      userId: 'operator-1',
+      limit: 5,
+      maxSoldCompsCalls: 3,
+      sourceMode: 'live',
+    });
+
+    expect(summary.stage1Rejected).toBe(1);
+    expect(summary.processedCount).toBe(1);
+    expect(summary.buyCandidates).toBe(1);
+
+    // Stage 1 reject never hydrates Pass 2 or calls Gemini
+    expect(mockGetEbayItemDetail).toHaveBeenCalledTimes(1);
+    expect(mockGetEbayItemDetail).toHaveBeenCalledWith('v1|pass-t14|0');
+    expect(mockTriageListingWithGemini).toHaveBeenCalledTimes(1);
+
+    expect(writes.listingsUpserts[0]).toMatchObject({
+      external_id: 'v1|junk-box|0',
+      status: 'stage1_rejected',
+      stage1_label: 'JUNK_ACCESSORY',
+      stage1_pass_prob: 0.03,
+    });
+
+    expect(writes.valuationsUpserts[0]).toMatchObject({
+      predicted_exit_price: 310.4,
+      predicted_exit_p20: 281.6,
+      predicted_exit_p80: 336,
+      p_fix_calibrated: 0.87,
+    });
+
+    expect(writes.modelPredictionsInserts[0]).toEqual([
+      expect.objectContaining({
+        model_name: 'fix_prob',
+        model_version: 'stage3_v1',
+        predicted_value: 0.87,
+        is_bootstrap_prior: false,
+      }),
+      expect.objectContaining({
+        model_name: 'exit_price',
+        model_version: 'stage3_v1',
+        predicted_value: 310.4,
+        is_bootstrap_prior: false,
+      }),
+    ]);
+  });
+
+  it('falls back gracefully to heuristic_v0 when Modal Stage 3 throws', async () => {
+    mockIsModalConfigured.mockReturnValue(true);
+    mockScoreStage3WithModal.mockRejectedValueOnce(new Error('Modal timeout'));
+
+    const writes = setupSupabaseMock();
+    mockTriageListingWithGemini.mockResolvedValueOnce({
+      diagnosis: makeDiagnosis(),
+      llmModelId: 'gemini-3.5-flash-lite',
+      rawJson: {},
+      imagesAttached: 0,
+    });
+    mockGetOrFetchIfixitGuide.mockResolvedValueOnce(null);
+    mockGetOrFetchSoldComps.mockResolvedValueOnce({
+      source: 'api',
+      stale: false,
+      quotaExhausted: false,
+      data: {
+        skuKey: 'laptop::lenovo_thinkpad_t14_gen2_i5',
+        category: 'laptop',
+        queryUsed: 'Lenovo ThinkPad T14 Gen 2',
+        sampleSize: 15,
+        nonBoaCount: 15,
+        workingMedianPrice: 320,
+        workingP20Price: null,
+        workingP25Price: 295,
+        workingP75Price: 345,
+        workingP80Price: null,
+        compIqrRatio: 0.1563,
+        boaCount: 0,
+        boaRatio: 0,
+        partOutFloorEst: null,
+        rawCompStats: {},
+        sourceProvider: 'soldcomps',
+        fetchedAt: '2026-06-01T12:00:00.000Z',
+        expiresAt: '2026-06-08T12:00:00.000Z',
+      },
+    });
+
+    const summary = await runVerticalSlice({
+      userId: 'operator-1',
+      limit: 1,
+      sourceMode: 'fixture',
+    });
+
+    expect(summary.processedCount).toBe(1);
+    expect(summary.buyCandidates).toBe(1);
+    expect(summary.errors[0]).toContain('Modal Stage 3 fallback to heuristic_v0');
+    expect(writes.modelPredictionsInserts[0][0]).toMatchObject({
+      model_version: 'heuristic_v0',
+      is_bootstrap_prior: true,
     });
   });
 });

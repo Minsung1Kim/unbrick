@@ -7,6 +7,8 @@ export interface PipelineListingCandidate extends NormalizedEbaySummary {
   category: DeviceCategory;
   descriptionText: string;
   returnsAccepted: boolean;
+  stage1Label?: string | null;
+  stage1PassProb?: number | null;
 }
 
 /**
