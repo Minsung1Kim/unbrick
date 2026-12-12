@@ -25,6 +25,7 @@ from ml.features import (  # noqa: E402
 )
 from ml.train_stage1_distilbert import (  # noqa: E402
     evaluate_stage1_predictions,
+    export_and_quantize_onnx,
     sweep_pass_threshold,
 )
 from ml.train_stage3_tabular import (  # noqa: E402
@@ -306,3 +307,142 @@ def test_soldcomps_cohort_mirror_parity() -> None:
     assert stats["used_boa_fallback"] is False
     assert stats["sample_size"] == 8
     assert stats["working_median_price"] == 320.0
+
+
+def test_stage1_no_optimum_and_mocked_onnx_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    train_script_text = (REPO_ROOT / "ml" / "train_stage1_distilbert.py").read_text(
+        encoding="utf-8"
+    )
+    train_reqs_text = (REPO_ROOT / "ml" / "requirements-train.txt").read_text(
+        encoding="utf-8"
+    )
+    assert "optimum" not in train_script_text.lower()
+    assert "optimum" not in train_reqs_text.lower()
+    assert "onnx>=1.16.0" in train_reqs_text
+
+    recorded_onnx_calls: list[dict[str, object]] = []
+    recorded_quant_calls: list[dict[str, object]] = []
+
+    class _FakeNoGrad:
+        def __enter__(self) -> None:
+            return None
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    class _FakeModule:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def eval(self) -> "_FakeModule":
+            return self
+
+        def to(self, _device: str) -> "_FakeModule":
+            return self
+
+    def _fake_export(
+        model: object,
+        args: tuple[object, ...],
+        f: str,
+        dynamo: bool = True,
+        **kwargs: object,
+    ) -> None:
+        recorded_onnx_calls.append(
+            {"model": model, "args_len": len(args), "f": f, "dynamo": dynamo, **kwargs}
+        )
+        Path(f).write_bytes(b"fake-fp32-onnx")
+
+    class _FakeQuantType:
+        QInt8 = "QInt8"
+
+    def _fake_quantize_dynamic(
+        model_input: str, model_output: str, weight_type: object
+    ) -> None:
+        recorded_quant_calls.append(
+            {
+                "model_input": model_input,
+                "model_output": model_output,
+                "weight_type": weight_type,
+            }
+        )
+        Path(model_output).write_bytes(b"fake-int8-onnx")
+
+    import types
+
+    fake_torch_nn = types.SimpleNamespace(Module=_FakeModule)
+    fake_torch_onnx = types.SimpleNamespace(export=_fake_export)
+    fake_torch = types.SimpleNamespace(
+        nn=fake_torch_nn,
+        onnx=fake_torch_onnx,
+        long="int64",
+        ones=lambda shape, dtype=None: ("ones", shape, dtype),
+        no_grad=lambda: _FakeNoGrad(),
+    )
+    fake_ort_quant = types.SimpleNamespace(
+        QuantType=_FakeQuantType,
+        quantize_dynamic=_fake_quantize_dynamic,
+    )
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "torch.nn", fake_torch_nn)
+    monkeypatch.setitem(sys.modules, "torch.onnx", fake_torch_onnx)
+    monkeypatch.setitem(sys.modules, "onnxruntime.quantization", fake_ort_quant)
+
+    export_dir = tmp_path / "distilbert_int8"
+    fp32_path = tmp_path / "fp32" / "model_fp32.onnx"
+    quant_path = export_and_quantize_onnx(
+        model=_FakeModule(),
+        export_dir=export_dir,
+        fp32_onnx_path=fp32_path,
+        max_length=128,
+    )
+
+    assert quant_path == export_dir / "model_quantized.onnx"
+    assert quant_path.exists()
+    assert len(recorded_onnx_calls) == 1
+    assert recorded_onnx_calls[0]["input_names"] == ["input_ids", "attention_mask"]
+    assert recorded_onnx_calls[0]["output_names"] == ["logits"]
+    assert recorded_onnx_calls[0]["opset_version"] == 17
+    assert recorded_onnx_calls[0]["dynamo"] is False
+    assert recorded_onnx_calls[0]["dynamic_axes"] == {
+        "input_ids": {0: "batch", 1: "seq"},
+        "attention_mask": {0: "batch", 1: "seq"},
+        "logits": {0: "batch"},
+    }
+    assert recorded_quant_calls == [
+        {
+            "model_input": str(fp32_path),
+            "model_output": str(quant_path),
+            "weight_type": "QInt8",
+        }
+    ]
+
+
+def test_stage1_real_torch_onnx_export_if_installed(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("onnxruntime")
+
+    class _DummyClassifier(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.emb = torch.nn.Embedding(32, 8)
+            self.head = torch.nn.Linear(8, 4)
+
+        def forward(
+            self, input_ids: object, attention_mask: object
+        ) -> object:
+            x = self.emb(input_ids) * attention_mask.unsqueeze(-1).float()
+            return self.head(x.mean(dim=1))
+
+    export_dir = tmp_path / "real_int8"
+    fp32_path = tmp_path / "real_fp32" / "model_fp32.onnx"
+    quant_path = export_and_quantize_onnx(
+        model=_DummyClassifier(),
+        export_dir=export_dir,
+        fp32_onnx_path=fp32_path,
+        max_length=16,
+    )
+    assert quant_path.exists()
+    assert quant_path.stat().st_size > 0

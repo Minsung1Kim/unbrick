@@ -6,6 +6,7 @@ Designed for Google Colab T4 (`--device auto`) and CPU ONNX benchmarking.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 from pathlib import Path
 import sys
@@ -107,6 +108,69 @@ def evaluate_stage1_predictions(
     }
 
 
+def export_and_quantize_onnx(
+    model: Any,
+    export_dir: Path,
+    fp32_onnx_path: Path,
+    max_length: int = 256,
+) -> Path:
+    """Exports a trained PyTorch sequence classifier to FP32 ONNX and QInt8 dynamic ONNX."""
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+    import torch
+    from torch import nn
+
+    class _LogitsExportWrapper(nn.Module):
+        def __init__(self, inner: nn.Module) -> None:
+            super().__init__()
+            self.inner = inner
+
+        def forward(
+            self, input_ids: torch.Tensor, attention_mask: torch.Tensor
+        ) -> torch.Tensor:
+            out = self.inner(input_ids=input_ids, attention_mask=attention_mask)
+            return out.logits if hasattr(out, "logits") else out
+
+    export_dir.mkdir(parents=True, exist_ok=True)
+    fp32_onnx_path.parent.mkdir(parents=True, exist_ok=True)
+
+    cpu_model = model.to("cpu")
+    cpu_model.eval()
+    wrapper = _LogitsExportWrapper(cpu_model)
+    wrapper.eval()
+
+    dummy_input_ids = torch.ones((1, max_length), dtype=torch.long)
+    dummy_attention_mask = torch.ones((1, max_length), dtype=torch.long)
+
+    export_kwargs: dict[str, Any] = {
+        "input_names": ["input_ids", "attention_mask"],
+        "output_names": ["logits"],
+        "dynamic_axes": {
+            "input_ids": {0: "batch", 1: "seq"},
+            "attention_mask": {0: "batch", 1: "seq"},
+            "logits": {0: "batch"},
+        },
+        "opset_version": 17,
+    }
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        export_kwargs["dynamo"] = False
+
+    with torch.no_grad():
+        torch.onnx.export(
+            wrapper,
+            (dummy_input_ids, dummy_attention_mask),
+            str(fp32_onnx_path),
+            **export_kwargs,
+        )
+
+    quant_path = export_dir / "model_quantized.onnx"
+    quantize_dynamic(
+        str(fp32_onnx_path),
+        str(quant_path),
+        weight_type=QuantType.QInt8,
+    )
+    return quant_path
+
+
 def _train_and_export_single(
     model_name: str,
     export_dir: Path,
@@ -120,8 +184,6 @@ def _train_and_export_single(
     max_length: int,
 ) -> dict[str, Any]:
     import onnxruntime as ort
-    from optimum.onnxruntime import ORTModelForSequenceClassification, ORTQuantizer
-    from optimum.onnxruntime.configuration import AutoQuantizationConfig
     import torch
     from torch import nn
     from torch.utils.data import Dataset
@@ -138,7 +200,7 @@ def _train_and_export_single(
         else ("cuda" if device_pref == "cuda" else "cpu")
     )
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
 
     class Stage1Dataset(Dataset):
         def __init__(self, rows: list[dict[str, Any]]) -> None:
@@ -243,21 +305,19 @@ def _train_and_export_single(
     tokenizer.save_pretrained(str(fp32_tmp_dir))
     tokenizer.save_pretrained(str(export_dir))
 
-    # Export FP32 ONNX -> Dynamic INT8 AVX2 ONNX
-    ort_model = ORTModelForSequenceClassification.from_pretrained(
-        str(fp32_tmp_dir), export=True
-    )
-    onnx_fp32_dir = fp32_tmp_dir / "onnx_fp32"
-    ort_model.save_pretrained(str(onnx_fp32_dir))
+    tokenizer_json_path = export_dir / "tokenizer.json"
+    if not tokenizer_json_path.exists():
+        raise RuntimeError(
+            f"Fast tokenizer did not write {tokenizer_json_path} for {model_name}."
+        )
 
-    quantizer = ORTQuantizer.from_pretrained(str(onnx_fp32_dir))
-    qconfig = AutoQuantizationConfig.avx2(is_static=False, per_channel=False)
-    quantizer.quantize(save_dir=str(export_dir), quantization_config=qconfig)
-
-    onnx_files = list(export_dir.glob("*.onnx"))
-    quant_file = next(
-        (f for f in onnx_files if "quantized" in f.name),
-        onnx_files[0] if onnx_files else export_dir / "model_quantized.onnx",
+    # Export FP32 ONNX via torch.onnx.export -> Dynamic QInt8 ONNX via onnxruntime
+    fp32_onnx_path = fp32_tmp_dir / "model_fp32.onnx"
+    quant_file = export_and_quantize_onnx(
+        model=trainer.model,
+        export_dir=export_dir,
+        fp32_onnx_path=fp32_onnx_path,
+        max_length=max_length,
     )
     size_mb = (
         round(quant_file.stat().st_size / (1024 * 1024), 2)
