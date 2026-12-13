@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   ingest:
+    environment: unbricksecret
     runs-on: ubuntu-slim
     timeout-minutes: 15
     steps:
