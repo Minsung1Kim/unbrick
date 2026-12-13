@@ -211,6 +211,155 @@ def test_modal_auth_and_real_local_model_bundles() -> None:
         assert pred["exit_ratio_p20"] <= pred["exit_ratio_p50"] <= pred["exit_ratio_p80"]
 
 
+def test_modal_fastapi_endpoint_request_injection_and_auth(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import typing
+    from fastapi import FastAPI, Request
+    from fastapi.testclient import TestClient
+
+    modal_inf = _import_modal_inference_with_stub()
+    cls_obj = modal_inf.UnbrickMLService
+    user_cls = cls_obj._get_user_cls() if hasattr(cls_obj, "_get_user_cls") else cls_obj
+    raw_infer = (
+        user_cls.infer._get_raw_f()
+        if hasattr(user_cls.infer, "_get_raw_f")
+        else user_cls.infer
+    )
+
+    hints = typing.get_type_hints(raw_infer)
+    assert hints["request"] is Request
+
+    service = user_cls()
+    stage1_dir = REPO_ROOT / "models" / "distilbert_int8"
+    stage3_dir = REPO_ROOT / "models" / "stage3"
+
+    if (stage1_dir / "model_quantized.onnx").exists():
+        service.stage1_session, service.stage1_tokenizer = modal_inf.load_stage1_bundle(
+            stage1_dir
+        )
+    else:
+        service.stage1_session = None
+        service.stage1_tokenizer = None
+        monkeypatch.setattr(
+            modal_inf,
+            "score_stage1_items",
+            lambda items, **_k: {
+                "model_version": "distilbert_int8_v1",
+                "threshold": 0.30,
+                "predictions": [
+                    {
+                        "pass_prob": 0.85,
+                        "predicted_label": "PASS_CANDIDATE",
+                        "pass_stage1": True,
+                        "probs": {"PASS_CANDIDATE": 0.85},
+                    }
+                    for _ in items
+                ],
+            },
+        )
+
+    if (stage3_dir / "fix_prob_xgb.json").exists():
+        (
+            service.xgb_booster,
+            service.calibrator,
+            service.lgb_p20,
+            service.lgb_p50,
+            service.lgb_p80,
+        ) = modal_inf.load_stage3_bundle(stage3_dir)
+    else:
+        service.xgb_booster = None
+        service.calibrator = {}
+        service.lgb_p20 = None
+        service.lgb_p50 = None
+        service.lgb_p80 = None
+        monkeypatch.setattr(
+            modal_inf,
+            "score_stage3_rows",
+            lambda rows, **_k: {
+                "model_version": "stage3_v1",
+                "predictions": [
+                    {
+                        "p_fix": 0.8,
+                        "p_fix_raw": 0.8,
+                        "exit_ratio_p20": 0.85,
+                        "exit_ratio_p50": 0.95,
+                        "exit_ratio_p80": 1.05,
+                    }
+                    for _ in rows
+                ],
+            },
+        )
+
+    app = FastAPI()
+    app.post("/")(raw_infer.__get__(service, user_cls))
+    client = TestClient(app)
+
+    monkeypatch.setenv("UNBRICK_API_SECRET", "test-unbrick-secret")
+
+    # Bad / missing secret returns 401
+    bad_resp = client.post("/", json={"mode": "stage1", "items": []})
+    assert bad_resp.status_code == 401
+
+    wrong_resp = client.post(
+        "/",
+        headers={"X-Unbrick-Secret": "wrong-secret"},
+        json={"mode": "stage1", "items": []},
+    )
+    assert wrong_resp.status_code == 401
+
+    # Valid secret hits stage1 cleanly (no 422 query param error)
+    s1_resp = client.post(
+        "/",
+        headers={"X-Unbrick-Secret": "test-unbrick-secret"},
+        json={
+            "mode": "stage1",
+            "threshold": 0.30,
+            "items": [
+                {
+                    "category": "laptop",
+                    "title": "Lenovo ThinkPad T14 Gen 2 cracked screen boots to BIOS",
+                    "condition_desc": "For parts or not working",
+                    "description": "Missing SSD, powers on cleanly.",
+                }
+            ],
+        },
+    )
+    assert s1_resp.status_code == 200
+    s1_json = s1_resp.json()
+    assert s1_json["model_version"] == "distilbert_int8_v1"
+    assert len(s1_json["predictions"]) == 1
+
+    # Valid secret hits stage3 cleanly
+    s3_resp = client.post(
+        "/",
+        headers={"X-Unbrick-Secret": "test-unbrick-secret"},
+        json={
+            "mode": "stage3",
+            "rows": [
+                {
+                    "category": "laptop",
+                    "source": "ebay",
+                    "buying_format": "FIXED_PRICE",
+                    "predicted_fault_code": "cracked_screen",
+                    "repair_tier": "tier_1_modular",
+                    "ask_price": 68,
+                    "inbound_shipping": 14,
+                    "working_median_price": 279.09,
+                    "est_parts_cost_total": 42,
+                    "est_repair_hours": 1.25,
+                }
+            ],
+        },
+    )
+    assert s3_resp.status_code == 200
+    s3_json = s3_resp.json()
+    assert s3_json["model_version"] == "stage3_v1"
+    pred = s3_json["predictions"][0]
+    assert 0.0 <= pred["p_fix"] <= 1.0
+    assert pred["exit_ratio_p20"] <= pred["exit_ratio_p50"] <= pred["exit_ratio_p80"]
+
+
 class _FakeQueryResult:
     def __init__(self, data: Any) -> None:
         self.data = data

@@ -191,7 +191,7 @@ def _call_modal(
         url,
         headers={"Content-Type": "application/json", "X-Unbrick-Secret": secret},
         json=payload,
-        timeout=15.0,
+        timeout=30.0,
     )
     resp.raise_for_status()
     return resp.json()

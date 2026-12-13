@@ -7,7 +7,7 @@ if (typeof window !== 'undefined') {
   );
 }
 
-const MODAL_TIMEOUT_MS = 15000;
+const MODAL_TIMEOUT_MS = 30000;
 const DEFAULT_STAGE1_PASS_THRESHOLD = 0.3;
 
 const stage1PredictionSchema = z.object({

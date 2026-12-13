@@ -9,6 +9,11 @@ from pathlib import Path
 import sys
 from typing import Any, Mapping, Sequence
 
+try:
+    from fastapi import Request
+except ImportError:  # pragma: no cover - local fallback when fastapi isn't installed
+    Request = Any  # type: ignore[misc, assignment]
+
 import lightgbm as lgb
 import modal
 import numpy as np
@@ -255,7 +260,7 @@ class UnbrickMLService:
         ) = load_stage3_bundle(Path("/models/stage3"))
 
     @modal.fastapi_endpoint(method="POST")
-    async def infer(self, request: Any) -> Any:
+    async def infer(self, request: Request) -> Any:
         from fastapi.responses import JSONResponse
 
         provided_secret = request.headers.get("x-unbrick-secret")
