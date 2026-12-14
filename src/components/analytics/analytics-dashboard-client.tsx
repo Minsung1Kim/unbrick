@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { ExitChannel } from '@/lib/types/domain';
+import { formatChannelLabel } from '@/lib/utils/format-labels';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 
@@ -204,7 +205,7 @@ export function AnalyticsDashboardClient({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2">
                         <span className="rounded border border-border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-primary">
-                          {row.channel}
+                          {formatChannelLabel(row.channel)}
                         </span>
                         <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                           {row.count} sale{row.count === 1 ? '' : 's'} ·{' '}

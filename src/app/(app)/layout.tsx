@@ -10,7 +10,10 @@ import {
 import { DEMO_COOKIE_NAME, DEMO_USER_ID } from '@/lib/types/domain';
 import { GuardrailsProvider } from '@/components/economics/guardrails-context';
 import { GuardrailsDrawer } from '@/components/economics/guardrails-drawer';
-import { AppSidebarNav } from '@/components/layout/app-sidebar-nav';
+import {
+  AppHeaderNav,
+  AppSidebarNav,
+} from '@/components/layout/app-sidebar-nav';
 import { CommandMenu } from '@/components/layout/command-menu';
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 import { PwaRegistrar } from '@/components/layout/pwa-registrar';
@@ -90,14 +93,15 @@ export default async function AppLayout({
               <span className="text-xs font-semibold text-ink-primary lg:hidden">
                 Unbrick
               </span>
+              <AppHeaderNav />
               <CommandMenu isDemoMode={isDemoMode} />
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {isDemoMode && (
                 <Badge variant="verify" className="whitespace-nowrap">
-                  <span className="sm:hidden">Demo</span>
-                  <span className="hidden sm:inline">
+                  <span className="xl:hidden">Demo</span>
+                  <span className="hidden xl:inline">
                     Recruiter Demo Mode · Read-Only
                   </span>
                 </Badge>

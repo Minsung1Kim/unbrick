@@ -19,6 +19,10 @@ import {
   closeRepairAction,
   updateRepairStatusAction,
 } from '@/app/(app)/actions/repairs';
+import {
+  formatCategoryLabel,
+  formatRepairStatusLabel,
+} from '@/lib/utils/format-labels';
 import { ResaleCopyPanel } from '@/components/bench/resale-copy-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -308,10 +312,10 @@ export function BenchOverviewClient({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <Badge variant={statusBadgeVariant(repair.status)}>
-                          {repair.status.replace(/_/g, ' ')}
+                          {formatRepairStatusLabel(repair.status)}
                         </Badge>
-                        <span className="font-mono text-[11px] uppercase text-ink-muted">
-                          {repair.listing.category}
+                        <span className="text-[11px] font-medium text-ink-muted">
+                          {formatCategoryLabel(repair.listing.category)}
                         </span>
                       </div>
                       <h2 className="mt-1.5 truncate text-sm font-semibold text-ink-primary">

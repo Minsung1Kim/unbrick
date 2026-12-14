@@ -20,6 +20,12 @@ import {
 } from 'lucide-react';
 import { updateListingStatusAction } from '@/app/(app)/actions/deals';
 import type { DealFeedRow } from '@/lib/types/domain';
+import {
+  formatCategoryLabel,
+  formatChannelLabel,
+  formatRepairTierLabel,
+  formatSourceLabel,
+} from '@/lib/utils/format-labels';
 import { SafeListingImage } from '@/components/deals/safe-listing-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -177,12 +183,13 @@ export function DealInspectorSheet({
               <Badge variant={computedVerdict.variant}>
                 {computedVerdict.label}
               </Badge>
-              <span className="font-mono text-[11px] uppercase text-ink-muted">
-                {listing.category} · {listing.source}
+              <span className="text-[11px] font-medium text-ink-muted">
+                {formatCategoryLabel(listing.category)} ·{' '}
+                {formatSourceLabel(listing.source)}
               </span>
               {diagnosis && (
-                <span className="rounded border border-border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-                  {diagnosis.repairTier}
+                <span className="rounded border border-border-hairline bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                  {formatRepairTierLabel(diagnosis.repairTier)}
                 </span>
               )}
             </div>
@@ -449,7 +456,8 @@ export function DealInspectorSheet({
                 {/* Mercury/Stripe Gross -> Fee -> Net Payout Waterfall */}
                 <div className="space-y-1.5 rounded-md border border-border-hairline bg-canvas p-2.5 text-xs">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                    Exit Waterfall ({valuation.targetChannel ?? 'ebay'})
+                    Exit Waterfall (
+                    {formatChannelLabel(valuation.targetChannel ?? 'ebay')})
                   </div>
                   <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                     <span className="text-ink-muted">Predicted Exit</span>

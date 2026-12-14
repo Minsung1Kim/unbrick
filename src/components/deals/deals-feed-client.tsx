@@ -4,8 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Play } from 'lucide-react';
 import { evaluateUnitEconomics } from '@/lib/economics/engine';
+import { useCommandShortcutLabel } from '@/lib/hooks/use-command-shortcut';
 import type { DealFeedRow, UserGuardrailSettings } from '@/lib/types/domain';
 import type { VerticalSliceSummary } from '@/lib/pipeline/vertical-slice';
+import {
+  formatCategoryLabel,
+  formatChannelLabel,
+  formatSourceLabel,
+} from '@/lib/utils/format-labels';
 import { useGuardrailsContext } from '@/components/economics/guardrails-context';
 import { SafeListingImage } from './safe-listing-image';
 import {
@@ -95,6 +101,7 @@ export function DealsFeedClient({
   isEbayConfigured,
 }: DealsFeedClientProps) {
   const router = useRouter();
+  const shortcutLabel = useCommandShortcutLabel();
   const guardrailsCtx = useGuardrailsContext();
   const settings = guardrailsCtx?.settings ?? initialSettings;
 
@@ -192,6 +199,14 @@ export function DealsFeedClient({
   }, [evaluatedDeals]);
 
   const filteredAndSortedDeals = useMemo(() => {
+    const bucketRank: Record<EvaluatedDealRow['computedVerdict']['bucket'], number> = {
+      buy: 0,
+      verify: 1,
+      watch: 2,
+      purchased: 3,
+      reject: 4,
+    };
+
     const subset =
       filter === 'all'
         ? evaluatedDeals
@@ -204,6 +219,12 @@ export function DealsFeedClient({
           new Date(b.listing.ingestedAt).getTime() -
           new Date(a.listing.ingestedAt).getTime()
         );
+      }
+      if (filter === 'all') {
+        const rankDiff =
+          bucketRank[a.computedVerdict.bucket] -
+          bucketRank[b.computedVerdict.bucket];
+        if (rankDiff !== 0) return rankDiff;
       }
       if (sortBy === 'hourly_desc') {
         const aHourly = a.valuation?.effectiveHourlyEv ?? -Infinity;
@@ -354,57 +375,65 @@ export function DealsFeedClient({
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="space-y-1 p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+      {/* Compact 4-Column Horizontal KPI Strip */}
+      <div className="grid grid-cols-2 divide-y divide-border-hairline overflow-hidden rounded-lg border border-border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="px-3.5 py-2.5">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
             Active +EV Deals
           </div>
-          <div className="font-mono text-lg font-semibold tabular-nums">
-            {counts.positiveEv}
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-base font-semibold tabular-nums text-ink-primary">
+              {counts.positiveEv}
+            </span>
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              of {counts.all} loaded
+            </span>
           </div>
-          <div className="font-mono text-[11px] text-ink-muted tabular-nums">
-            {counts.all} total listings loaded
-          </div>
-        </Card>
+        </div>
 
-        <Card className="space-y-1 p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+        <div className="px-3.5 py-2.5">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
             Buy Candidates
           </div>
-          <div className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-            {counts.buy}
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {counts.buy}
+            </span>
+            <span className="truncate font-mono text-[11px] text-ink-muted">
+              passes guardrails
+            </span>
           </div>
-          <div className="font-mono text-[11px] text-ink-muted tabular-nums">
-            Passes live guardrails
-          </div>
-        </Card>
+        </div>
 
-        <Card className="space-y-1 p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-            Needs Verify / Watch
+        <div className="px-3.5 py-2.5">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+            Verify / Watch
           </div>
-          <div className="font-mono text-lg font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
-            {counts.verify} · {counts.watch}
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-base font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              {counts.verify} · {counts.watch}
+            </span>
+            <span className="truncate font-mono text-[11px] text-ink-muted tabular-nums">
+              {counts.purchased} purchased
+            </span>
           </div>
-          <div className="font-mono text-[11px] text-ink-muted tabular-nums">
-            {counts.purchased} purchased
-          </div>
-        </Card>
+        </div>
 
-        <Card className="space-y-1 p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-            Max Cost Ratio / Min EV
+        <div className="px-3.5 py-2.5">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+            Guardrails · Exit
           </div>
-          <div className="font-mono text-lg font-semibold tabular-nums">
-            {(settings.maxTotalCostRatio * 100).toFixed(0)}% · +$
-            {settings.minExpectedProfitEv.toFixed(0)}
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-base font-semibold tabular-nums text-ink-primary">
+              {(settings.maxTotalCostRatio * 100).toFixed(0)}% · +$
+              {settings.minExpectedProfitEv.toFixed(0)}
+            </span>
+            <span className="truncate font-mono text-[11px] text-ink-muted tabular-nums">
+              Cap ${settings.maxBuyInBudget.toFixed(0)} ·{' '}
+              {formatChannelLabel(settings.targetExitChannel)}
+            </span>
           </div>
-          <div className="font-mono text-[11px] text-ink-muted tabular-nums">
-            Cap ${settings.maxBuyInBudget.toFixed(0)} ·{' '}
-            {settings.targetExitChannel}
-          </div>
-        </Card>
+        </div>
       </div>
 
       {/* Slice Run Result Banner */}
@@ -481,8 +510,11 @@ export function DealsFeedClient({
               <span>close</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary">
-                ⌘K
+              <kbd
+                suppressHydrationWarning
+                className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary"
+              >
+                {shortcutLabel}
               </kbd>
               <span>jump</span>
             </span>
@@ -509,7 +541,7 @@ export function DealsFeedClient({
         </div>
       </div>
 
-      {/* Deals Table */}
+      {/* Deals Table (Responsive: Card rows below md, clipped-safe table md+) */}
       <Card className="overflow-hidden">
         {filteredAndSortedDeals.length === 0 ? (
           <div className="p-8 text-center text-[13px] text-ink-muted">
@@ -518,184 +550,289 @@ export function DealsFeedClient({
               Run Vertical Slice
             </span>{' '}
             or press{' '}
-            <kbd className="rounded border border-border-hairline bg-canvas px-1 py-0.5 font-mono text-[10px] text-ink-primary">
-              ⌘K
+            <kbd
+              suppressHydrationWarning
+              className="rounded border border-border-hairline bg-canvas px-1 py-0.5 font-mono text-[10px] text-ink-primary"
+            >
+              {shortcutLabel}
             </kbd>{' '}
             to quick-paste a local listing.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-                  <th className="px-4 py-2.5">Device &amp; Fault</th>
-                  <th className="px-3 py-2.5">Source</th>
-                  <th className="px-3 py-2.5 text-right">Ask / Max Bid</th>
-                  <th className="px-3 py-2.5 text-right">Ratio / Fix</th>
-                  <th className="px-3 py-2.5 text-right">+EV ($/hr)</th>
-                  <th className="px-4 py-2.5 text-right">Verdict</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-hairline">
-                {filteredAndSortedDeals.map((row) => {
-                  const verdict = row.computedVerdict;
-                  const isSelected = row.listing.id === selectedId;
-                  const thumb = row.listing.imageUrls[0];
-                  const totalAsk =
-                    row.listing.askPrice + row.listing.inboundShipping;
-                  const costRatio = row.valuation?.costToMedianRatio;
-                  const salvageCovered =
-                    row.valuation !== null &&
-                    row.valuation.salvageNetFloor >= totalAsk;
+          <>
+            {/* Mobile Compact Card List (< 768px) */}
+            <div className="divide-y divide-border-hairline md:hidden">
+              {filteredAndSortedDeals.map((row) => {
+                const verdict = row.computedVerdict;
+                const isSelected = row.listing.id === selectedId;
+                const thumb = row.listing.imageUrls[0];
+                const totalAsk =
+                  row.listing.askPrice + row.listing.inboundShipping;
+                const costRatio = row.valuation?.costToMedianRatio;
 
-                  return (
-                    <tr
-                      key={row.listing.id}
-                      onClick={() => setSelectedId(row.listing.id)}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563EB] dark:bg-blue-950/30'
-                          : 'bg-surface hover:bg-canvas'
-                      }`}
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border-hairline bg-canvas">
-                            <SafeListingImage
-                              src={thumb}
-                              alt={row.listing.title}
-                              variant="thumb"
-                            />
+                return (
+                  <button
+                    key={row.listing.id}
+                    type="button"
+                    onClick={() => setSelectedId(row.listing.id)}
+                    className={`flex w-full items-start gap-3 p-3.5 text-left transition-colors ${
+                      isSelected
+                        ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563EB] dark:bg-blue-950/30'
+                        : 'bg-surface hover:bg-canvas'
+                    }`}
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border-hairline bg-canvas">
+                      <SafeListingImage
+                        src={thumb}
+                        alt={row.listing.title}
+                        category={row.listing.category}
+                        variant="thumb"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-medium text-ink-primary">
+                            {row.diagnosis?.normalizedModel ??
+                              row.listing.title}
                           </div>
-                          <div className="min-w-0">
-                            <div className="truncate font-medium text-ink-primary">
-                              {row.diagnosis?.normalizedModel ??
-                                row.listing.title}
-                            </div>
-                            <div className="mt-0.5 truncate text-[11px] text-ink-muted">
-                              {row.diagnosis?.faultSummary ?? row.listing.title}
-                            </div>
+                          <div className="truncate text-[11px] text-ink-muted">
+                            {formatSourceLabel(row.listing.source)} ·{' '}
+                            {formatCategoryLabel(row.listing.category)}
                           </div>
                         </div>
-                      </td>
+                        <Badge variant={verdict.variant} className="shrink-0">
+                          {verdict.label}
+                        </Badge>
+                      </div>
 
-                      <td className="px-3 py-3 whitespace-nowrap">
-                        <div className="font-mono text-[11px] uppercase text-ink-primary">
-                          {row.listing.source}
-                        </div>
-                        <div className="font-mono text-[10px] text-ink-muted">
-                          {row.listing.category}
-                        </div>
-                      </td>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 font-mono text-[11px] tabular-nums">
+                        <span className="text-ink-primary">
+                          {formatMoney(totalAsk)}{' '}
+                          <span className="text-ink-muted">
+                            {row.valuation
+                              ? `(Max ${formatMoney(row.valuation.maxSafeBid)})`
+                              : ''}
+                          </span>
+                        </span>
+                        {row.valuation && (
+                          <span
+                            className={`font-semibold ${
+                              row.valuation.expectedProfitEv >=
+                              settings.minExpectedProfitEv
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : row.valuation.expectedProfitEv < 0
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-ink-primary'
+                            }`}
+                          >
+                            {formatSignedMoney(row.valuation.expectedProfitEv)}{' '}
+                            <span className="font-normal text-ink-muted">
+                              ({formatMoney(row.valuation.effectiveHourlyEv)}/hr
+                              {costRatio !== undefined &&
+                              Number.isFinite(costRatio)
+                                ? ` · ${Math.round(costRatio * 100)}%`
+                                : ''}
+                              )
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
-                      <td className="px-3 py-3 text-right whitespace-nowrap font-mono tabular-nums">
-                        <div className="inline-flex items-center justify-end gap-1.5 font-medium text-ink-primary">
-                          {row.valuation && (
-                            <span
-                              title={
-                                salvageCovered
-                                  ? `Salvage floor ${formatMoney(row.valuation.salvageNetFloor)} covers acquisition`
-                                  : `Salvage floor ${formatMoney(row.valuation.salvageNetFloor)} below acquisition`
-                              }
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                salvageCovered
-                                  ? 'bg-emerald-500'
-                                  : 'bg-amber-500'
-                              }`}
-                            />
-                          )}
-                          <span>{formatMoney(totalAsk)}</span>
-                        </div>
-                        <div className="text-[10px] text-ink-muted">
-                          {row.valuation
-                            ? `Max ${formatMoney(row.valuation.maxSafeBid)}`
-                            : `Ask ${formatMoney(row.listing.askPrice)}`}
-                        </div>
-                      </td>
+            {/* Desktop & Split-Screen Table (>= 768px, zero right-edge clipping) */}
+            <div className="hidden md:block">
+              <table className="w-full table-fixed border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                    <th className="px-3.5 py-2.5">Device &amp; Fault</th>
+                    <th className="w-[128px] px-2.5 py-2.5">Source</th>
+                    <th className="w-[106px] px-2.5 py-2.5 text-right">
+                      Ask / Cap
+                    </th>
+                    <th className="hidden w-[92px] px-2.5 py-2.5 text-right xl:table-cell">
+                      Ratio / Fix
+                    </th>
+                    <th className="w-[104px] px-2.5 py-2.5 text-right">
+                      +EV ($/hr)
+                    </th>
+                    <th className="w-[104px] px-3 py-2.5 text-right">
+                      Verdict
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-hairline">
+                  {filteredAndSortedDeals.map((row) => {
+                    const verdict = row.computedVerdict;
+                    const isSelected = row.listing.id === selectedId;
+                    const thumb = row.listing.imageUrls[0];
+                    const totalAsk =
+                      row.listing.askPrice + row.listing.inboundShipping;
+                    const costRatio = row.valuation?.costToMedianRatio;
+                    const salvageCovered =
+                      row.valuation !== null &&
+                      row.valuation.salvageNetFloor >= totalAsk;
 
-                      <td className="px-3 py-3 text-right whitespace-nowrap font-mono tabular-nums">
-                        {row.valuation ? (
-                          <div className="inline-flex flex-col items-end gap-1">
-                            <div className="flex items-center gap-1.5 text-[11px]">
+                    return (
+                      <tr
+                        key={row.listing.id}
+                        onClick={() => setSelectedId(row.listing.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563EB] dark:bg-blue-950/30'
+                            : 'bg-surface hover:bg-canvas'
+                        }`}
+                      >
+                        <td className="min-w-0 px-3.5 py-2.5">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border-hairline bg-canvas">
+                              <SafeListingImage
+                                src={thumb}
+                                alt={row.listing.title}
+                                category={row.listing.category}
+                                variant="thumb"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate font-medium text-ink-primary">
+                                {row.diagnosis?.normalizedModel ??
+                                  row.listing.title}
+                              </div>
+                              <div className="mt-0.5 truncate text-[11px] text-ink-muted">
+                                {row.diagnosis?.faultSummary ?? row.listing.title}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-2.5 py-2.5 whitespace-nowrap">
+                          <div className="truncate text-[11px] font-medium text-ink-primary">
+                            {formatSourceLabel(row.listing.source)}
+                          </div>
+                          <div className="truncate text-[10px] text-ink-muted">
+                            {formatCategoryLabel(row.listing.category)}
+                          </div>
+                        </td>
+
+                        <td className="px-2.5 py-2.5 text-right whitespace-nowrap font-mono tabular-nums">
+                          <div className="inline-flex items-center justify-end gap-1.5 font-medium text-ink-primary">
+                            {row.valuation && (
                               <span
-                                className={
-                                  costRatio !== undefined &&
-                                  Number.isFinite(costRatio) &&
-                                  costRatio <= settings.maxTotalCostRatio
-                                    ? 'font-medium text-ink-primary'
-                                    : 'font-medium text-amber-600 dark:text-amber-400'
+                                title={
+                                  salvageCovered
+                                    ? `Salvage floor ${formatMoney(row.valuation.salvageNetFloor)} covers acquisition`
+                                    : `Salvage floor ${formatMoney(row.valuation.salvageNetFloor)} below acquisition`
                                 }
-                              >
-                                {costRatio !== undefined &&
-                                Number.isFinite(costRatio)
-                                  ? `${Math.round(costRatio * 100)}%`
-                                  : '—'}
-                              </span>
-                              <span className="text-ink-muted">·</span>
-                              <span className="text-ink-muted">
-                                {Math.round(row.valuation.pFixCalibrated * 100)}%
-                              </span>
-                            </div>
-                            <div className="h-1 w-14 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                              <div
-                                className={`h-full rounded-full ${
-                                  costRatio !== undefined &&
-                                  costRatio <= settings.maxTotalCostRatio
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  salvageCovered
                                     ? 'bg-emerald-500'
                                     : 'bg-amber-500'
                                 }`}
-                                style={{
-                                  width: `${Math.min(
-                                    100,
-                                    Math.max(
-                                      6,
-                                      Math.round((costRatio ?? 0) * 100),
-                                    ),
-                                  )}%`,
-                                }}
                               />
-                            </div>
+                            )}
+                            <span>{formatMoney(totalAsk)}</span>
                           </div>
-                        ) : (
-                          <span className="text-ink-muted">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-3 py-3 text-right whitespace-nowrap font-mono tabular-nums">
-                        {row.valuation ? (
-                          <div>
-                            <div
-                              className={`font-semibold ${
-                                row.valuation.expectedProfitEv >=
-                                settings.minExpectedProfitEv
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : row.valuation.expectedProfitEv < 0
-                                    ? 'text-red-600 dark:text-red-400'
-                                    : 'text-ink-primary'
-                              }`}
-                            >
-                              {formatSignedMoney(
-                                row.valuation.expectedProfitEv,
-                              )}
-                            </div>
-                            <div className="text-[10px] text-ink-muted">
-                              {formatMoney(row.valuation.effectiveHourlyEv)}/hr
-                            </div>
+                          <div className="text-[10px] text-ink-muted">
+                            {row.valuation
+                              ? `Max ${formatMoney(row.valuation.maxSafeBid)}`
+                              : `Ask ${formatMoney(row.listing.askPrice)}`}
                           </div>
-                        ) : (
-                          <span className="text-ink-muted">—</span>
-                        )}
-                      </td>
+                        </td>
 
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <Badge variant={verdict.variant}>{verdict.label}</Badge>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <td className="hidden px-2.5 py-2.5 text-right whitespace-nowrap font-mono tabular-nums xl:table-cell">
+                          {row.valuation ? (
+                            <div className="inline-flex flex-col items-end gap-1">
+                              <div className="flex items-center gap-1.5 text-[11px]">
+                                <span
+                                  className={
+                                    costRatio !== undefined &&
+                                    Number.isFinite(costRatio) &&
+                                    costRatio <= settings.maxTotalCostRatio
+                                      ? 'font-medium text-ink-primary'
+                                      : 'font-medium text-amber-600 dark:text-amber-400'
+                                  }
+                                >
+                                  {costRatio !== undefined &&
+                                  Number.isFinite(costRatio)
+                                    ? `${Math.round(costRatio * 100)}%`
+                                    : '—'}
+                                </span>
+                                <span className="text-ink-muted">·</span>
+                                <span className="text-ink-muted">
+                                  {Math.round(
+                                    row.valuation.pFixCalibrated * 100,
+                                  )}
+                                  %
+                                </span>
+                              </div>
+                              <div className="h-1 w-14 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    costRatio !== undefined &&
+                                    costRatio <= settings.maxTotalCostRatio
+                                      ? 'bg-emerald-500'
+                                      : 'bg-amber-500'
+                                  }`}
+                                  style={{
+                                    width: `${Math.min(
+                                      100,
+                                      Math.max(
+                                        6,
+                                        Math.round((costRatio ?? 0) * 100),
+                                      ),
+                                    )}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+
+                        <td className="px-2.5 py-2.5 text-right whitespace-nowrap font-mono tabular-nums">
+                          {row.valuation ? (
+                            <div>
+                              <div
+                                className={`font-semibold ${
+                                  row.valuation.expectedProfitEv >=
+                                  settings.minExpectedProfitEv
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : row.valuation.expectedProfitEv < 0
+                                      ? 'text-red-600 dark:text-red-400'
+                                      : 'text-ink-primary'
+                                }`}
+                              >
+                                {formatSignedMoney(
+                                  row.valuation.expectedProfitEv,
+                                )}
+                              </div>
+                              <div className="text-[10px] text-ink-muted">
+                                {formatMoney(row.valuation.effectiveHourlyEv)}
+                                /hr
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                          <Badge variant={verdict.variant}>
+                            {verdict.label}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 

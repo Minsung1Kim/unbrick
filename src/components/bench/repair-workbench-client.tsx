@@ -28,6 +28,7 @@ import {
 } from '@/lib/utils/image-compress';
 import type { CopilotHistoryEntry } from '@/app/api/copilot/route';
 import { toggleRepairStepAction } from '@/app/(app)/actions/repairs';
+import { formatRepairStatusLabel } from '@/lib/utils/format-labels';
 import { ResaleCopyPanel } from '@/components/bench/resale-copy-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -224,7 +225,7 @@ export function RepairWorkbenchClient({
           <ArrowLeft className="h-3.5 w-3.5" />
           All Repairs
         </Link>
-        <Badge variant="default">{repair.status.replace(/_/g, ' ')}</Badge>
+        <Badge variant="default">{formatRepairStatusLabel(repair.status)}</Badge>
       </div>
 
       {/* Sticky Progress Header */}

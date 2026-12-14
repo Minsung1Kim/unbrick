@@ -14,6 +14,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { useCommandShortcutLabel } from '@/lib/hooks/use-command-shortcut';
 
 interface CommandAction {
   id: string;
@@ -28,6 +29,7 @@ interface CommandAction {
 
 export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
   const router = useRouter();
+  const shortcutLabel = useCommandShortcutLabel();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -170,10 +172,14 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         className="flex items-center gap-2 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-muted transition-colors hover:border-zinc-300 hover:text-ink-primary dark:hover:border-zinc-700"
       >
         <Search className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Search deals or jump</span>
+        <span className="hidden xl:inline">Search deals or jump</span>
+        <span className="hidden sm:inline xl:hidden">Jump</span>
         <span className="sm:hidden">Menu</span>
-        <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary">
-          ⌘K
+        <kbd
+          suppressHydrationWarning
+          className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary"
+        >
+          {shortcutLabel}
         </kbd>
       </button>
 

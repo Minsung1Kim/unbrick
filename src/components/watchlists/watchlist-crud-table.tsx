@@ -11,6 +11,7 @@ import {
   type WatchlistRecord,
 } from '@/app/(app)/actions/watchlists';
 import type { DeviceCategory, ListingSource } from '@/lib/types/domain';
+import { formatCategoryLabel } from '@/lib/utils/format-labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -364,8 +365,8 @@ export function WatchlistCrudTable({
                               ? 'GSA'
                               : wl.source}
                       </span>{' '}
-                      <span className="font-mono text-[11px] text-ink-muted">
-                        · {wl.category}
+                      <span className="text-[11px] text-ink-muted">
+                        · {formatCategoryLabel(wl.category)}
                         {wl.externalCategoryId
                           ? ` (${wl.externalCategoryId})`
                           : ''}

@@ -5,16 +5,64 @@ import { usePathname } from 'next/navigation';
 import { BarChart3, Layers, ListFilter, Wrench } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { href: '/deals', label: 'Deal Feed', icon: Layers, disabled: false },
-  { href: '/watchlists', label: 'Watchlists', icon: ListFilter, disabled: false },
-  { href: '/bench', label: 'Repair Bench', icon: Wrench, disabled: false },
+  {
+    href: '/deals',
+    label: 'Deal Feed',
+    shortLabel: 'Deals',
+    icon: Layers,
+    disabled: false,
+  },
+  {
+    href: '/watchlists',
+    label: 'Watchlists',
+    shortLabel: 'Watchlists',
+    icon: ListFilter,
+    disabled: false,
+  },
+  {
+    href: '/bench',
+    label: 'Repair Bench',
+    shortLabel: 'Bench',
+    icon: Wrench,
+    disabled: false,
+  },
   {
     href: '/analytics',
     label: 'P&L & Calibration',
+    shortLabel: 'Analytics',
     icon: BarChart3,
     disabled: false,
   },
 ] as const;
+
+export function AppHeaderNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Tablet navigation"
+      className="hidden items-center gap-1 md:flex lg:hidden"
+    >
+      {NAV_ITEMS.map((item) => {
+        const isActive =
+          pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+              isActive
+                ? 'bg-zinc-100 text-ink-primary dark:bg-zinc-800'
+                : 'text-ink-muted hover:bg-zinc-100/70 hover:text-ink-primary dark:hover:bg-zinc-900/60'
+            }`}
+          >
+            {item.shortLabel}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function AppSidebarNav() {
   const pathname = usePathname();
