@@ -119,21 +119,28 @@ async function fetchLiveCandidates(
   const supabase = createAdminClient();
   const { data: watchlists } = await supabase
     .from('watchlists')
-    .select('id, category, query_text, external_category_id, max_ask_price')
+    .select(
+      'id, category, query_text, external_category_id, max_ask_price, last_polled_at',
+    )
     .eq('user_id', userId)
     .eq('source', 'ebay')
     .eq('is_active', true)
-    .limit(5);
+    .limit(10);
 
   const rules =
     watchlists && watchlists.length > 0
-      ? (watchlists as Array<{
+      ? [...(watchlists as Array<{
           id: string;
           category: DeviceCategory;
           query_text: string;
           external_category_id: string | null;
           max_ask_price: number | string;
-        }>)
+          last_polled_at?: string | null;
+        }>)].sort((a, b) => {
+          const aTime = a.last_polled_at ? Date.parse(a.last_polled_at) : 0;
+          const bTime = b.last_polled_at ? Date.parse(b.last_polled_at) : 0;
+          return aTime - bTime;
+        })
       : [
           {
             id: null as string | null,
@@ -141,44 +148,64 @@ async function fetchLiveCandidates(
             query_text: 'ThinkPad',
             external_category_id: null,
             max_ask_price: userSettings.maxBuyInBudget,
+            last_polled_at: null,
           },
         ];
 
-  const pass1Items: Array<{
+  const perRuleFetch = Math.min(
+    25,
+    Math.max(4, Math.ceil((limit * 2) / rules.length)),
+  );
+  const buckets = await Promise.all(
+    rules.map(async (rule) => {
+      try {
+        const searchRes = await searchEbayWatchlist({
+          queryText: rule.query_text,
+          category: rule.category,
+          categoryId: rule.external_category_id ?? undefined,
+          maxAskPrice: Number(rule.max_ask_price),
+          zipCode: userSettings.zipCode,
+          limit: perRuleFetch,
+        });
+        return searchRes.items.map((itemSummary) => ({
+          summary: itemSummary,
+          category: rule.category,
+          watchlistId: rule.id,
+        }));
+      } catch (err) {
+        summary.errors.push(
+          `eBay watchlist search failed (${rule.category}): ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+        return [];
+      }
+    }),
+  );
+
+  // Interleave round-robin across all active watchlists so every category is represented.
+  const rawPool: Array<{
     summary: NormalizedEbaySummary;
     category: DeviceCategory;
     watchlistId: string | null;
   }> = [];
   const seenExternalIds = new Set<string>();
+  const maxBucketLen = Math.max(0, ...buckets.map((b) => b.length));
 
-  for (const rule of rules) {
-    if (pass1Items.length >= limit) break;
-    const searchRes = await searchEbayWatchlist({
-      queryText: rule.query_text,
-      category: rule.category,
-      categoryId: rule.external_category_id ?? undefined,
-      maxAskPrice: Number(rule.max_ask_price),
-      zipCode: userSettings.zipCode,
-      limit: Math.min(25, limit - pass1Items.length),
-    });
-
-    for (const itemSummary of searchRes.items) {
-      if (pass1Items.length >= limit) break;
-      if (seenExternalIds.has(itemSummary.externalId)) continue;
-      seenExternalIds.add(itemSummary.externalId);
-      pass1Items.push({
-        summary: itemSummary,
-        category: rule.category,
-        watchlistId: rule.id,
-      });
+  for (let idx = 0; idx < maxBucketLen; idx += 1) {
+    for (const bucket of buckets) {
+      const item = bucket[idx];
+      if (!item || seenExternalIds.has(item.summary.externalId)) continue;
+      seenExternalIds.add(item.summary.externalId);
+      rawPool.push(item);
     }
   }
 
-  if (pass1Items.length === 0) {
+  if (rawPool.length === 0) {
     return [];
   }
 
-  // Deduplicate against existing DB listings before Modal Stage 1 & Pass 2 hydration
+  // Deduplicate against existing DB listings before slicing to `limit` & running Modal Stage 1.
   const { data: existingRows } = await supabase
     .from('listings')
     .select('external_id')
@@ -186,13 +213,21 @@ async function fetchLiveCandidates(
     .eq('source', 'ebay')
     .in(
       'external_id',
-      pass1Items.map((p) => p.summary.externalId),
+      rawPool.map((p) => p.summary.externalId),
     );
   const existingIds = new Set(
     ((existingRows ?? []) as Array<{ external_id: string }>).map(
       (r) => r.external_id,
     ),
   );
+
+  const unseenPool = rawPool.filter(
+    (p) => !existingIds.has(p.summary.externalId),
+  );
+  const pass1Items =
+    unseenPool.length > 0
+      ? unseenPool.slice(0, limit)
+      : rawPool.slice(0, limit);
 
   const stage1MetaById = new Map<
     string,

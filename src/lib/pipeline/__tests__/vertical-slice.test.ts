@@ -817,4 +817,197 @@ describe('Phase 2 Vertical Slice Pipeline', () => {
       is_bootstrap_prior: true,
     });
   });
+
+  it('interleaves live watchlists round-robin and skips already-ingested external IDs', async () => {
+    process.env.EBAY_CLIENT_ID = 'ebay-id';
+    process.env.EBAY_CLIENT_SECRET = 'ebay-secret';
+    mockIsModalConfigured.mockReturnValue(true);
+
+    const writes = setupSupabaseMock();
+    // Override watchlists & existing-ID check for this test
+    const baseImpl = mockFrom.getMockImplementation()!;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'watchlists') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  limit: async () => ({
+                    data: [
+                      {
+                        id: 'wl-gpu',
+                        category: 'pc_gpu',
+                        query_text: 'RTX 3080',
+                        external_category_id: '27386',
+                        max_ask_price: 200,
+                        last_polled_at: '2026-12-01T00:00:00Z',
+                      },
+                      {
+                        id: 'wl-laptop',
+                        category: 'laptop',
+                        query_text: 'ThinkPad T14',
+                        external_category_id: '177',
+                        max_ask_price: 180,
+                        last_polled_at: null,
+                      },
+                    ],
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'listings') {
+        const base = baseImpl('listings') as Record<string, unknown>;
+        return {
+          ...base,
+          select: (cols: string) => {
+            if (cols === 'external_id') {
+              return {
+                eq: () => ({
+                  eq: () => ({
+                    in: async () => ({
+                      data: [{ external_id: 'lap-seen-1' }],
+                      error: null,
+                    }),
+                  }),
+                }),
+              };
+            }
+            return (base.select as (c: string) => unknown)(cols);
+          },
+        };
+      }
+      return baseImpl(table);
+    });
+
+    mockSearchEbayWatchlist
+      .mockResolvedValueOnce({
+        items: [
+          {
+            externalId: 'lap-seen-1',
+            sourceUrl: 'https://www.ebay.com/itm/1',
+            title: 'Already Seen Laptop',
+            conditionLabel: 'For parts',
+            buyingFormat: 'FIXED_PRICE',
+            askPrice: 60,
+            inboundShipping: 10,
+            bidCount: 0,
+            endsAt: null,
+            sellerUsername: 's1',
+            sellerFeedbackScore: 100,
+            sellerFeedbackPct: 99,
+            imageUrls: [],
+            shortDescription: null,
+          },
+          {
+            externalId: 'lap-fresh-1',
+            sourceUrl: 'https://www.ebay.com/itm/2',
+            title: 'Fresh ThinkPad T14 Gen 2',
+            conditionLabel: 'For parts',
+            buyingFormat: 'FIXED_PRICE',
+            askPrice: 68,
+            inboundShipping: 14,
+            bidCount: 0,
+            endsAt: null,
+            sellerUsername: 's2',
+            sellerFeedbackScore: 200,
+            sellerFeedbackPct: 99,
+            imageUrls: ['https://i.ebayimg.com/images/g/abc/s-l500.jpg'],
+            shortDescription: 'Cracked screen',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            externalId: 'gpu-fresh-1',
+            sourceUrl: 'https://www.ebay.com/itm/3',
+            title: 'RTX 3080 Fan Issue',
+            conditionLabel: 'For parts',
+            buyingFormat: 'FIXED_PRICE',
+            askPrice: 110,
+            inboundShipping: 14,
+            bidCount: 0,
+            endsAt: null,
+            sellerUsername: 's3',
+            sellerFeedbackScore: 300,
+            sellerFeedbackPct: 99,
+            imageUrls: [],
+            shortDescription: null,
+          },
+        ],
+      });
+
+    mockScoreStage1WithModal.mockResolvedValueOnce({
+      model_version: 'distilbert_int8_v1',
+      threshold: 0.3,
+      predictions: [
+        { pass_prob: 0.9, predicted_label: 'PASS_CANDIDATE', pass_stage1: true, probs: {} },
+        { pass_prob: 0.85, predicted_label: 'PASS_CANDIDATE', pass_stage1: true, probs: {} },
+      ],
+    });
+
+    mockGetEbayItemDetail.mockResolvedValue({
+      descriptionText: 'Detailed condition description',
+      conditionDescription: 'For parts',
+      additionalImages: [],
+      localizedAspects: {},
+      returnsAccepted: false,
+    });
+    mockTriageListingWithGemini.mockResolvedValue({
+      diagnosis: makeDiagnosis(),
+      llmModelId: 'gemini-3.5-flash-lite',
+      rawJson: {},
+      imagesAttached: 0,
+    });
+    mockGetOrFetchIfixitGuide.mockResolvedValue(null);
+    mockGetOrFetchSoldComps.mockResolvedValue({
+      source: 'cache',
+      stale: false,
+      quotaExhausted: false,
+      data: {
+        skuKey: 'laptop::lenovo_thinkpad_t14_gen2_i5',
+        category: 'laptop',
+        queryUsed: 'Lenovo ThinkPad T14 Gen 2',
+        sampleSize: 15,
+        nonBoaCount: 15,
+        workingMedianPrice: 320,
+        workingP20Price: 280,
+        workingP25Price: 295,
+        workingP75Price: 345,
+        workingP80Price: 355,
+        compIqrRatio: 0.1563,
+        boaCount: 0,
+        boaRatio: 0,
+        partOutFloorEst: null,
+        rawCompStats: {},
+        sourceProvider: 'soldcomps',
+        fetchedAt: '2026-06-01T12:00:00.000Z',
+        expiresAt: '2026-06-08T12:00:00.000Z',
+      },
+    });
+    mockScoreStage3WithModal.mockResolvedValue({
+      model_version: 'stage3_v1',
+      predictions: [
+        { p_fix: 0.85, p_fix_raw: 0.85, exit_ratio_p20: 0.88, exit_ratio_p50: 0.95, exit_ratio_p80: 1.04 },
+      ],
+    });
+
+    const summary = await runVerticalSlice({
+      userId: 'operator-1',
+      limit: 2,
+      sourceMode: 'live',
+    });
+
+    expect(mockSearchEbayWatchlist).toHaveBeenCalledTimes(2);
+    expect(summary.processedCount).toBe(2);
+    expect(writes.listingsInserts.map((r) => r.external_id)).toEqual([
+      'gpu-fresh-1',
+      'lap-fresh-1',
+    ]);
+  });
 });
