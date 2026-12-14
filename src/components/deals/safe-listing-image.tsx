@@ -20,9 +20,9 @@ export function SafeListingImage({
 
   if (!src || failed) {
     return variant === 'thumb' ? (
-      <Cpu className="h-4 w-4 text-[#71717A]" />
+      <Cpu className="h-4 w-4 text-ink-muted" />
     ) : (
-      <div className="flex h-full w-full items-center justify-center text-[#71717A]">
+      <div className="flex h-full w-full items-center justify-center text-ink-muted">
         <ImageOff className="h-4 w-4" />
       </div>
     );

@@ -124,11 +124,18 @@ export interface DealFeedRow {
     salvageNetFloor: number;
     totalAcquisitionCost?: number;
     totalFixCost?: number;
+    costToMedianRatio?: number;
     profitIfFixed?: number;
     profitIfFailed?: number;
     expectedProfitEv: number;
     maxSafeBid: number;
     bindingConstraint: 'budget' | 'cost_ratio' | 'salvage_floor' | 'min_ev';
+    bidConstraints?: {
+      budget: number;
+      costRatio: number;
+      salvageFloor: number;
+      minEv: number;
+    };
     effectiveHourlyEv: number;
     passesAllGuardrails: boolean;
     failedGuardrails: string[];

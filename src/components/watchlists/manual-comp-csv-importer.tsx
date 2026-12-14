@@ -63,12 +63,12 @@ export function ManualCompCsvImporter({
     <Card className="p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <FileSpreadsheet className="h-4 w-4 text-[#71717A]" />
+          <FileSpreadsheet className="h-4 w-4 text-ink-muted" />
           <div>
             <h2 className="text-sm font-semibold tracking-tight">
               Manual Sold-Comp CSV / TSV Importer ($0 API Cost)
             </h2>
-            <p className="text-xs text-[#71717A]">
+            <p className="text-xs text-ink-muted">
               Paste Terapeak or eBay Sold rows to seed{' '}
               <code className="font-mono">comp_cache</code> without spending
               SoldComps credits.
@@ -104,7 +104,7 @@ export function ManualCompCsvImporter({
           <div className="space-y-1">
             <label
               htmlFor="csv-sku-key"
-              className="block text-[11px] font-medium text-[#71717A]"
+              className="block text-[11px] font-medium text-ink-muted"
             >
               SKU Key (auto-canonicalized)
             </label>
@@ -121,7 +121,7 @@ export function ManualCompCsvImporter({
           <div className="space-y-1">
             <label
               htmlFor="csv-category"
-              className="block text-[11px] font-medium text-[#71717A]"
+              className="block text-[11px] font-medium text-ink-muted"
             >
               Category
             </label>
@@ -130,7 +130,7 @@ export function ManualCompCsvImporter({
               value={category}
               onChange={(e) => setCategory(e.target.value as DeviceCategory)}
               disabled={isDemoMode || isPending}
-              className="flex h-8 w-full rounded-md border border-[#E4E4E7] bg-[#FFFFFF] px-2 text-xs text-[#09090B]"
+              className="flex h-8 w-full rounded-md border border-border-hairline bg-surface px-2 text-xs text-ink-primary"
             >
               <option value="pc_gpu">pc_gpu</option>
               <option value="laptop">laptop</option>
@@ -144,7 +144,7 @@ export function ManualCompCsvImporter({
           <div className="space-y-1">
             <label
               htmlFor="csv-query-used"
-              className="block text-[11px] font-medium text-[#71717A]"
+              className="block text-[11px] font-medium text-ink-muted"
             >
               Normalized Model / Query
             </label>
@@ -162,7 +162,7 @@ export function ManualCompCsvImporter({
         <div className="space-y-1">
           <label
             htmlFor="csv-raw"
-            className="block text-[11px] font-medium text-[#71717A]"
+            className="block text-[11px] font-medium text-ink-muted"
           >
             Pasted Sold Rows (CSV or Tab-Separated)
           </label>
@@ -174,7 +174,7 @@ export function ManualCompCsvImporter({
             onChange={(e) => setRawCsv(e.target.value)}
             disabled={isDemoMode || isPending}
             required
-            className="w-full rounded-md border border-[#E4E4E7] bg-[#FFFFFF] p-2.5 font-mono text-xs text-[#09090B] placeholder:text-[#71717A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] disabled:opacity-50"
+            className="w-full rounded-md border border-border-hairline bg-surface p-2.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] disabled:opacity-50"
           />
         </div>
 

@@ -14,6 +14,7 @@ import { AppSidebarNav } from '@/components/layout/app-sidebar-nav';
 import { CommandMenu } from '@/components/layout/command-menu';
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 import { PwaRegistrar } from '@/components/layout/pwa-registrar';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { QuickPasteModal } from '@/components/quick-paste/quick-paste-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,7 @@ export default async function AppLayout({
             <div className="truncate px-1 text-[11px] text-ink-muted">
               {isDemoMode ? 'demo@unbrick.local (read-only)' : user?.email}
             </div>
+            <ThemeToggle />
             <form action="/auth/signout" method="POST">
               <Button
                 type="submit"
@@ -83,18 +85,26 @@ export default async function AppLayout({
 
         <div className="flex min-w-0 flex-1 flex-col">
           <PwaRegistrar />
-          <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-border-hairline bg-surface px-4">
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-medium text-ink-muted lg:hidden">
+          <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 border-b border-border-hairline bg-surface px-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="text-xs font-semibold text-ink-primary lg:hidden">
                 Unbrick
               </span>
               <CommandMenu isDemoMode={isDemoMode} />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {isDemoMode && (
-                <Badge variant="verify">Recruiter Demo Mode · Read-Only</Badge>
+                <Badge variant="verify" className="whitespace-nowrap">
+                  <span className="sm:hidden">Demo</span>
+                  <span className="hidden sm:inline">
+                    Recruiter Demo Mode · Read-Only
+                  </span>
+                </Badge>
               )}
+              <div className="lg:hidden">
+                <ThemeToggle compact />
+              </div>
               <GuardrailsDrawer
                 initialSettings={initialSettings}
                 isDemoMode={isDemoMode}

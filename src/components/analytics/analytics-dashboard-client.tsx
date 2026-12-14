@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { ExitChannel } from '@/lib/types/domain';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -92,6 +93,9 @@ export function AnalyticsDashboardClient({
     100,
     ...liveCalibration.scatterPoints.flatMap((p) => [p.predicted, p.actual]),
   );
+  const [hoveredPoint, setHoveredPoint] = useState<ExitScatterPoint | null>(
+    null,
+  );
 
   return (
     <div className="space-y-6">
@@ -117,8 +121,8 @@ export function AnalyticsDashboardClient({
           <div
             className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
               kpis.realizedNetProfit >= 0
-                ? 'text-emerald-700'
-                : 'text-rose-700'
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-rose-600 dark:text-rose-400'
             }`}
           >
             {formatUsd(kpis.realizedNetProfit, true)}
@@ -193,22 +197,39 @@ export function AnalyticsDashboardClient({
                   Math.round((Math.abs(row.netProfit) / maxChannelAbs) * 100),
                 );
                 return (
-                  <div key={row.channel} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-medium text-ink-primary">
-                        {row.channel} ({row.count})
-                      </span>
-                      <span className="font-mono tabular-nums text-ink-primary">
-                        {formatUsd(row.netProfit, true)} ·{' '}
-                        <span className="text-ink-muted">
-                          {row.marginPct.toFixed(1)}% margin
+                  <div
+                    key={row.channel}
+                    className="space-y-1.5 rounded-md border border-border-hairline bg-canvas p-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded border border-border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-primary">
+                          {row.channel}
+                        </span>
+                        <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                          {row.count} sale{row.count === 1 ? '' : 's'} ·{' '}
+                          {formatUsd(row.grossSales)} gross
+                        </span>
+                      </div>
+                      <span
+                        className={`font-mono font-semibold tabular-nums ${
+                          row.netProfit >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {formatUsd(row.netProfit, true)}{' '}
+                        <span className="font-normal text-ink-muted">
+                          ({row.marginPct.toFixed(1)}%)
                         </span>
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                       <div
                         className={`h-full rounded-full ${
-                          row.netProfit >= 0 ? 'bg-emerald-600' : 'bg-rose-500'
+                          row.netProfit >= 0
+                            ? 'bg-emerald-600 dark:bg-emerald-500'
+                            : 'bg-rose-500'
                         }`}
                         style={{ width: `${widthPct}%` }}
                       />
@@ -275,7 +296,7 @@ export function AnalyticsDashboardClient({
                       {item.count} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                     <div
                       className={`h-full rounded-full ${item.color}`}
                       style={{ width: `${Math.max(item.count > 0 ? 3 : 0, pct)}%` }}
@@ -322,19 +343,47 @@ export function AnalyticsDashboardClient({
               populates predicted vs. actual scatter calibration automatically.
             </div>
           ) : (
-            <div className="rounded border border-border-hairline bg-canvas p-3">
+            <div className="space-y-2 rounded border border-border-hairline bg-canvas p-3">
+              <div className="flex min-h-[22px] flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+                {hoveredPoint ? (
+                  <>
+                    <span className="font-medium text-ink-primary">
+                      {hoveredPoint.modelVersion} · Pred $
+                      {hoveredPoint.predicted.toFixed(2)} vs Actual $
+                      {hoveredPoint.actual.toFixed(2)}
+                    </span>
+                    <span
+                      className={
+                        hoveredPoint.actual >= hoveredPoint.predicted
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }
+                    >
+                      Δ {formatUsd(hoveredPoint.actual - hoveredPoint.predicted, true)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-ink-muted">
+                    Hover or tap a calibration point to inspect predicted vs.
+                    actual exit delta
+                  </span>
+                )}
+              </div>
+
               <svg
                 viewBox="0 0 320 200"
                 className="h-48 w-full"
                 role="img"
                 aria-label="Predicted vs actual exit price scatter chart"
+                onMouseLeave={() => setHoveredPoint(null)}
               >
                 <line
                   x1="36"
                   y1="170"
                   x2="300"
                   y2="170"
-                  stroke="#E4E4E7"
+                  stroke="currentColor"
+                  className="text-border-hairline"
                   strokeWidth="1"
                 />
                 <line
@@ -342,7 +391,8 @@ export function AnalyticsDashboardClient({
                   y1="16"
                   x2="36"
                   y2="170"
-                  stroke="#E4E4E7"
+                  stroke="currentColor"
+                  className="text-border-hairline"
                   strokeWidth="1"
                 />
                 {/* y = x ideal parity line */}
@@ -355,17 +405,47 @@ export function AnalyticsDashboardClient({
                   strokeDasharray="4 4"
                   strokeWidth="1"
                 />
+                {hoveredPoint && (
+                  <>
+                    <line
+                      x1={36 + (hoveredPoint.predicted / scatterMax) * 264}
+                      y1="16"
+                      x2={36 + (hoveredPoint.predicted / scatterMax) * 264}
+                      y2="170"
+                      stroke="#2563EB"
+                      strokeOpacity="0.35"
+                      strokeDasharray="2 2"
+                    />
+                    <line
+                      x1="36"
+                      y1={170 - (hoveredPoint.actual / scatterMax) * 154}
+                      x2="300"
+                      y2={170 - (hoveredPoint.actual / scatterMax) * 154}
+                      stroke="#2563EB"
+                      strokeOpacity="0.35"
+                      strokeDasharray="2 2"
+                    />
+                  </>
+                )}
                 {liveCalibration.scatterPoints.map((pt) => {
                   const cx = 36 + (pt.predicted / scatterMax) * 264;
                   const cy = 170 - (pt.actual / scatterMax) * 154;
+                  const isActive = hoveredPoint?.id === pt.id;
                   return (
                     <circle
                       key={pt.id}
                       cx={cx}
                       cy={cy}
-                      r="4.5"
-                      fill="#2563EB"
-                      fillOpacity="0.85"
+                      r={isActive ? '6.5' : '4.5'}
+                      fill={isActive ? '#1D4ED8' : '#2563EB'}
+                      fillOpacity={isActive ? '1' : '0.85'}
+                      stroke={isActive ? '#FFFFFF' : 'none'}
+                      strokeWidth={isActive ? '1.5' : '0'}
+                      className="cursor-pointer transition-all"
+                      onMouseEnter={() => setHoveredPoint(pt)}
+                      onFocus={() => setHoveredPoint(pt)}
+                      onClick={() => setHoveredPoint(pt)}
+                      tabIndex={0}
                     >
                       <title>{`${pt.modelVersion}: Pred $${pt.predicted.toFixed(0)} vs Actual $${pt.actual.toFixed(0)}`}</title>
                     </circle>
@@ -376,7 +456,8 @@ export function AnalyticsDashboardClient({
                   y="192"
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#71717A"
+                  fill="currentColor"
+                  className="text-ink-muted"
                 >
                   Predicted Exit ($)
                 </text>
@@ -385,7 +466,8 @@ export function AnalyticsDashboardClient({
                   y="93"
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#71717A"
+                  fill="currentColor"
+                  className="text-ink-muted"
                   transform="rotate(-90 12 93)"
                 >
                   Actual ($)

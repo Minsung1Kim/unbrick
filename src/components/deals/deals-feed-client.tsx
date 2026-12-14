@@ -144,11 +144,13 @@ export function DealsFeedClient({
           salvageNetFloor: liveEval.salvageNetFloor,
           totalAcquisitionCost: liveEval.totalAcquisitionCost,
           totalFixCost: liveEval.totalFixCost,
+          costToMedianRatio: liveEval.costToMedianRatio,
           profitIfFixed: liveEval.profitIfFixed,
           profitIfFailed: liveEval.profitIfFailed,
           expectedProfitEv: liveEval.expectedProfitEv,
           maxSafeBid: liveEval.maxSafeBid,
           bindingConstraint: liveEval.bindingConstraint,
+          bidConstraints: liveEval.bidConstraints,
           effectiveHourlyEv: liveEval.effectiveHourlyEv,
           passesAllGuardrails: liveEval.passesAllGuardrails,
           failedGuardrails: liveEval.failedGuardrails,
@@ -320,9 +322,7 @@ export function DealsFeedClient({
             Deal Feed
           </h1>
           <p className="text-[13px] text-ink-muted">
-            Multimodal Stage 2 triage + live deterministic Stage 3 +EV ranking ·
-            Press <kbd className="font-mono text-[11px]">J</kbd>/
-            <kbd className="font-mono text-[11px]">K</kbd> to inspect rows.
+            Multimodal Stage 2 triage + live deterministic Stage 3 +EV ranking.
           </p>
         </div>
 
@@ -372,7 +372,7 @@ export function DealsFeedClient({
           <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
             Buy Candidates
           </div>
-          <div className="font-mono text-lg font-semibold text-[#059669] tabular-nums">
+          <div className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
             {counts.buy}
           </div>
           <div className="font-mono text-[11px] text-ink-muted tabular-nums">
@@ -384,7 +384,7 @@ export function DealsFeedClient({
           <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
             Needs Verify / Watch
           </div>
-          <div className="font-mono text-lg font-semibold text-[#D97706] tabular-nums">
+          <div className="font-mono text-lg font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
             {counts.verify} · {counts.watch}
           </div>
           <div className="font-mono text-[11px] text-ink-muted tabular-nums">
@@ -409,12 +409,12 @@ export function DealsFeedClient({
 
       {/* Slice Run Result Banner */}
       {runError && (
-        <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs text-[#DC2626]">
+        <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
           {runError}
         </div>
       )}
       {runSummary && (
-        <div className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs text-[#065F46] font-mono tabular-nums">
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-mono text-xs text-emerald-800 tabular-nums dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
           Slice complete ({runSummary.sourceMode}): processed{' '}
           {runSummary.processedCount}, skipped {runSummary.skippedDuplicates}{' '}
           duplicates · {runSummary.buyCandidates} BUY · {runSummary.needsVerify}{' '}
@@ -448,10 +448,10 @@ export function DealsFeedClient({
                 key={pill.key}
                 type="button"
                 onClick={() => setFilter(pill.key)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   active
-                    ? 'border-[#18181B] bg-[#18181B] text-[#FAFAFA]'
-                    : 'border-[#E4E4E7] bg-[#FFFFFF] text-[#71717A] hover:text-[#09090B]'
+                    ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                    : 'border-border-hairline bg-surface text-ink-muted hover:text-ink-primary'
                 }`}
               >
                 <span>{pill.label}</span>
@@ -463,23 +463,49 @@ export function DealsFeedClient({
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="deals-sort-select"
-            className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]"
-          >
-            Sort
-          </label>
-          <select
-            id="deals-sort-select"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="h-8 rounded-md border border-[#E4E4E7] bg-[#FFFFFF] px-2.5 text-xs text-[#09090B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
-          >
-            <option value="ev_desc">Highest +EV</option>
-            <option value="hourly_desc">Highest $/hr</option>
-            <option value="newest">Newest</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="hidden items-center gap-2 text-[11px] text-ink-muted md:flex">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary">
+                J
+              </kbd>
+              <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary">
+                K
+              </kbd>
+              <span>step</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary">
+                Esc
+              </kbd>
+              <span>close</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-primary">
+                ⌘K
+              </kbd>
+              <span>jump</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="deals-sort-select"
+              className="text-[11px] font-medium uppercase tracking-wider text-ink-muted"
+            >
+              Sort
+            </label>
+            <select
+              id="deals-sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="h-8 rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+            >
+              <option value="ev_desc">Highest +EV</option>
+              <option value="hourly_desc">Highest $/hr</option>
+              <option value="newest">Newest</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -491,28 +517,36 @@ export function DealsFeedClient({
             <span className="font-medium text-ink-primary">
               Run Vertical Slice
             </span>{' '}
-            to triage and value deals.
+            or press{' '}
+            <kbd className="rounded border border-border-hairline bg-canvas px-1 py-0.5 font-mono text-[10px] text-ink-primary">
+              ⌘K
+            </kbd>{' '}
+            to quick-paste a local listing.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+                <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                   <th className="px-4 py-2.5">Device &amp; Fault</th>
                   <th className="px-3 py-2.5">Source</th>
                   <th className="px-3 py-2.5 text-right">Ask / Max Bid</th>
-                  <th className="px-3 py-2.5 text-right">Fix Prob</th>
+                  <th className="px-3 py-2.5 text-right">Ratio / Fix</th>
                   <th className="px-3 py-2.5 text-right">+EV ($/hr)</th>
                   <th className="px-4 py-2.5 text-right">Verdict</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E4E7]">
+              <tbody className="divide-y divide-border-hairline">
                 {filteredAndSortedDeals.map((row) => {
                   const verdict = row.computedVerdict;
                   const isSelected = row.listing.id === selectedId;
                   const thumb = row.listing.imageUrls[0];
                   const totalAsk =
                     row.listing.askPrice + row.listing.inboundShipping;
+                  const costRatio = row.valuation?.costToMedianRatio;
+                  const salvageCovered =
+                    row.valuation !== null &&
+                    row.valuation.salvageNetFloor >= totalAsk;
 
                   return (
                     <tr
@@ -520,13 +554,13 @@ export function DealsFeedClient({
                       onClick={() => setSelectedId(row.listing.id)}
                       className={`cursor-pointer transition-colors ${
                         isSelected
-                          ? 'bg-zinc-100/80'
-                          : 'bg-[#FFFFFF] hover:bg-[#FAFAFA]'
+                          ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563EB] dark:bg-blue-950/30'
+                          : 'bg-surface hover:bg-canvas'
                       }`}
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#E4E4E7] bg-[#FAFAFA]">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border-hairline bg-canvas">
                             <SafeListingImage
                               src={thumb}
                               alt={row.listing.title}
@@ -534,11 +568,11 @@ export function DealsFeedClient({
                             />
                           </div>
                           <div className="min-w-0">
-                            <div className="truncate font-medium text-[#09090B]">
+                            <div className="truncate font-medium text-ink-primary">
                               {row.diagnosis?.normalizedModel ??
                                 row.listing.title}
                             </div>
-                            <div className="mt-0.5 truncate text-[11px] text-[#71717A]">
+                            <div className="mt-0.5 truncate text-[11px] text-ink-muted">
                               {row.diagnosis?.faultSummary ?? row.listing.title}
                             </div>
                           </div>
@@ -546,19 +580,33 @@ export function DealsFeedClient({
                       </td>
 
                       <td className="px-3 py-3 whitespace-nowrap">
-                        <div className="font-mono text-[11px] uppercase text-[#09090B]">
+                        <div className="font-mono text-[11px] uppercase text-ink-primary">
                           {row.listing.source}
                         </div>
-                        <div className="font-mono text-[10px] text-[#71717A]">
+                        <div className="font-mono text-[10px] text-ink-muted">
                           {row.listing.category}
                         </div>
                       </td>
 
                       <td className="px-3 py-3 text-right whitespace-nowrap font-mono tabular-nums">
-                        <div className="font-medium text-[#09090B]">
-                          {formatMoney(totalAsk)}
+                        <div className="inline-flex items-center justify-end gap-1.5 font-medium text-ink-primary">
+                          {row.valuation && (
+                            <span
+                              title={
+                                salvageCovered
+                                  ? `Salvage floor ${formatMoney(row.valuation.salvageNetFloor)} covers acquisition`
+                                  : `Salvage floor ${formatMoney(row.valuation.salvageNetFloor)} below acquisition`
+                              }
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                salvageCovered
+                                  ? 'bg-emerald-500'
+                                  : 'bg-amber-500'
+                              }`}
+                            />
+                          )}
+                          <span>{formatMoney(totalAsk)}</span>
                         </div>
-                        <div className="text-[10px] text-[#71717A]">
+                        <div className="text-[10px] text-ink-muted">
                           {row.valuation
                             ? `Max ${formatMoney(row.valuation.maxSafeBid)}`
                             : `Ask ${formatMoney(row.listing.askPrice)}`}
@@ -567,11 +615,49 @@ export function DealsFeedClient({
 
                       <td className="px-3 py-3 text-right whitespace-nowrap font-mono tabular-nums">
                         {row.valuation ? (
-                          <span>
-                            {Math.round(row.valuation.pFixCalibrated * 100)}%
-                          </span>
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <div className="flex items-center gap-1.5 text-[11px]">
+                              <span
+                                className={
+                                  costRatio !== undefined &&
+                                  Number.isFinite(costRatio) &&
+                                  costRatio <= settings.maxTotalCostRatio
+                                    ? 'font-medium text-ink-primary'
+                                    : 'font-medium text-amber-600 dark:text-amber-400'
+                                }
+                              >
+                                {costRatio !== undefined &&
+                                Number.isFinite(costRatio)
+                                  ? `${Math.round(costRatio * 100)}%`
+                                  : '—'}
+                              </span>
+                              <span className="text-ink-muted">·</span>
+                              <span className="text-ink-muted">
+                                {Math.round(row.valuation.pFixCalibrated * 100)}%
+                              </span>
+                            </div>
+                            <div className="h-1 w-14 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                              <div
+                                className={`h-full rounded-full ${
+                                  costRatio !== undefined &&
+                                  costRatio <= settings.maxTotalCostRatio
+                                    ? 'bg-emerald-500'
+                                    : 'bg-amber-500'
+                                }`}
+                                style={{
+                                  width: `${Math.min(
+                                    100,
+                                    Math.max(
+                                      6,
+                                      Math.round((costRatio ?? 0) * 100),
+                                    ),
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
                         ) : (
-                          <span className="text-[#71717A]">—</span>
+                          <span className="text-ink-muted">—</span>
                         )}
                       </td>
 
@@ -582,22 +668,22 @@ export function DealsFeedClient({
                               className={`font-semibold ${
                                 row.valuation.expectedProfitEv >=
                                 settings.minExpectedProfitEv
-                                  ? 'text-[#059669]'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
                                   : row.valuation.expectedProfitEv < 0
-                                    ? 'text-[#DC2626]'
-                                    : 'text-[#09090B]'
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : 'text-ink-primary'
                               }`}
                             >
                               {formatSignedMoney(
                                 row.valuation.expectedProfitEv,
                               )}
                             </div>
-                            <div className="text-[10px] text-[#71717A]">
+                            <div className="text-[10px] text-ink-muted">
                               {formatMoney(row.valuation.effectiveHourlyEv)}/hr
                             </div>
                           </div>
                         ) : (
-                          <span className="text-[#71717A]">—</span>
+                          <span className="text-ink-muted">—</span>
                         )}
                       </td>
 

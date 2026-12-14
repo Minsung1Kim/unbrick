@@ -20,6 +20,7 @@ interface CommandAction {
   group: 'Navigate' | 'Actions';
   label: string;
   subtitle: string;
+  shortcut?: string;
   keywords: string;
   icon: React.ComponentType<{ className?: string }>;
   perform: () => void;
@@ -39,6 +40,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         group: 'Navigate',
         label: 'Deal Feed',
         subtitle: 'Live sourced deals, +EV & max safe bids',
+        shortcut: '/deals',
         keywords: 'deals feed home buy verify',
         icon: Layers,
         perform: () => router.push('/deals'),
@@ -48,6 +50,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         group: 'Navigate',
         label: 'Watchlists & Quota',
         subtitle: 'Manage search queries, SoldComps credits & manual CSV',
+        shortcut: '/watchlists',
         keywords: 'watchlists quota csv soldcomps',
         icon: ListFilter,
         perform: () => router.push('/watchlists'),
@@ -57,6 +60,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         group: 'Navigate',
         label: 'Repair Bench',
         subtitle: 'Active repairs, iFixit checklists, copilot & P&L close-out',
+        shortcut: '/bench',
         keywords: 'bench repair workbench copilot ifixit',
         icon: Wrench,
         perform: () => router.push('/bench'),
@@ -66,6 +70,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         group: 'Navigate',
         label: 'P&L & Calibration',
         subtitle: 'Realized net profit, hourly rate & ML telemetry',
+        shortcut: '/analytics',
         keywords: 'analytics pnl profit calibration ml',
         icon: BarChart3,
         perform: () => router.push('/analytics'),
@@ -77,6 +82,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         subtitle: isDemoMode
           ? 'Open analyzer (read-only notice in Demo Mode)'
           : 'Analyze FB Marketplace, OfferUp, or GovDeals text + screenshots',
+        shortcut: 'Local',
         keywords: 'paste local fb marketplace offerup govdeals screenshot analyze',
         icon: ClipboardPaste,
         perform: () => {
@@ -88,6 +94,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         group: 'Actions',
         label: 'Open Guardrails',
         subtitle: 'Adjust buy-in cap, cost ratio, exit channel & fee rates',
+        shortcut: 'What-If',
         keywords: 'guardrails budget fees ebay jawa swappa local settings',
         icon: SlidersHorizontal,
         perform: () => {
@@ -160,7 +167,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-muted transition-colors hover:border-zinc-300 hover:text-ink-primary"
+        className="flex items-center gap-2 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-muted transition-colors hover:border-zinc-300 hover:text-ink-primary dark:hover:border-zinc-700"
       >
         <Search className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Search deals or jump</span>
@@ -174,17 +181,17 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/35 px-4 pt-20 backdrop-blur-[1px]"
+            className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/45 px-4 pt-20 backdrop-blur-[2px]"
             onClick={closeAndReset}
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
           >
             <div
-              className="w-full max-w-lg overflow-hidden rounded-lg border border-border-hairline bg-surface shadow-lg"
+              className="w-full max-w-lg overflow-hidden rounded-xl border border-border-hairline bg-surface shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center gap-2 border-b border-border-hairline px-3 py-2.5">
+              <div className="flex items-center gap-2 border-b border-border-hairline px-3.5 py-3">
                 <Search className="h-4 w-4 text-ink-muted" />
                 <input
                   ref={inputRef}
@@ -201,7 +208,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
                   type="button"
                   onClick={closeAndReset}
                   aria-label="Close command menu"
-                  className="rounded p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink-primary"
+                  className="rounded p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink-primary dark:hover:bg-zinc-800"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -213,42 +220,86 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
                     No matching commands.
                   </div>
                 ) : (
-                  filtered.map((item, idx) => {
-                    const Icon = item.icon;
-                    const isActive = idx === activeIndex;
+                  (['Navigate', 'Actions'] as const).map((groupName) => {
+                    const groupItems = filtered.filter(
+                      (item) => item.group === groupName,
+                    );
+                    if (groupItems.length === 0) return null;
                     return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseEnter={() => setActiveIndex(idx)}
-                        onClick={() => runAction(item)}
-                        className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${
-                          isActive ? 'bg-zinc-100' : 'hover:bg-zinc-50'
-                        }`}
-                      >
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border-hairline bg-surface text-ink-primary">
-                          <Icon className="h-3.5 w-3.5" />
+                      <div key={groupName} className="mb-1.5 last:mb-0">
+                        <div className="px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-ink-muted uppercase">
+                          {groupName}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium text-ink-primary">
-                              {item.label}
-                            </span>
-                            <span className="font-mono text-[10px] text-ink-muted">
-                              {item.group}
-                            </span>
-                          </div>
-                          <p className="truncate text-[11px] text-ink-muted">
-                            {item.subtitle}
-                          </p>
-                        </div>
-                        {isActive && (
-                          <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                        )}
-                      </button>
+                        {groupItems.map((item) => {
+                          const Icon = item.icon;
+                          const flatIndex = filtered.indexOf(item);
+                          const isActive = flatIndex === activeIndex;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onMouseEnter={() => setActiveIndex(flatIndex)}
+                              onClick={() => runAction(item)}
+                              className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                                isActive
+                                  ? 'bg-zinc-100 dark:bg-zinc-800/80'
+                                  : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
+                              }`}
+                            >
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border-hairline bg-canvas text-ink-primary">
+                                <Icon className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-medium text-ink-primary">
+                                    {item.label}
+                                  </span>
+                                </div>
+                                <p className="truncate text-[11px] text-ink-muted">
+                                  {item.subtitle}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {item.shortcut && (
+                                  <kbd className="rounded border border-border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                                    {item.shortcut}
+                                  </kbd>
+                                )}
+                                {isActive && (
+                                  <CornerDownLeft className="h-3.5 w-3.5 text-ink-muted" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     );
                   })
                 )}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-border-hairline bg-canvas px-3.5 py-2 text-[10px] text-ink-muted">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono">
+                      ↑↓
+                    </kbd>
+                    <span>move</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono">
+                      ↵
+                    </kbd>
+                    <span>select</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-border-hairline bg-surface px-1 py-0.5 font-mono">
+                      esc
+                    </kbd>
+                    <span>close</span>
+                  </span>
+                </div>
+                <span className="font-mono">Unbrick Quick Jump</span>
               </div>
             </div>
           </div>,

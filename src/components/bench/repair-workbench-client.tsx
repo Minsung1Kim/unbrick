@@ -228,7 +228,7 @@ export function RepairWorkbenchClient({
       </div>
 
       {/* Sticky Progress Header */}
-      <div className="sticky top-12 z-10 rounded-lg border border-border-hairline bg-surface/95 p-3 shadow-xs backdrop-blur-xs">
+      <div className="sticky top-14 z-10 rounded-lg border border-border-hairline bg-surface/95 p-3 shadow-xs backdrop-blur-xs lg:top-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="truncate text-sm font-semibold text-ink-primary">
@@ -241,22 +241,22 @@ export function RepairWorkbenchClient({
 
           <div className="shrink-0 text-right font-mono text-xs tabular-nums">
             {syncState === 'queued' ? (
-              <span className="inline-flex items-center gap-1 text-amber-700">
+              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
                 <WifiOff className="h-3 w-3" />
                 Offline queued
               </span>
             ) : syncState === 'syncing' ? (
               <span className="text-ink-muted">Syncing...</span>
             ) : (
-              <span className="text-emerald-700">Synced</span>
+              <span className="text-emerald-600 dark:text-emerald-400">Synced</span>
             )}
             <div className="font-semibold text-ink-primary">
-              {completedSet.size}/{steps.length} ({progressPct}%)
+              {completedSet.size}/{steps.length} steps · {progressPct}%
             </div>
           </div>
         </div>
 
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
           <div
             className="h-full bg-[#2563EB] transition-all"
             style={{ width: `${progressPct}%` }}
@@ -299,7 +299,7 @@ export function RepairWorkbenchClient({
                     href={repair.ifixitGuide.guideUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-blue-400"
                   >
                     Open full iFixit photo guide
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -314,7 +314,7 @@ export function RepairWorkbenchClient({
                         href={tool.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-primary hover:border-zinc-300"
+                        className="inline-flex items-center gap-1 rounded border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-primary hover:border-zinc-300 dark:hover:border-zinc-700"
                       >
                         {tool.text}
                         <ExternalLink className="h-3 w-3 text-ink-muted" />
@@ -348,7 +348,9 @@ export function RepairWorkbenchClient({
               <label
                 key={step.stepid}
                 className={`flex min-h-[48px] cursor-pointer items-start gap-3 p-3.5 transition-colors ${
-                  checked ? 'bg-emerald-50/40' : 'hover:bg-zinc-50'
+                  checked
+                    ? 'bg-emerald-50/50 dark:bg-emerald-950/25'
+                    : 'hover:bg-canvas'
                 }`}
               >
                 <input
@@ -473,7 +475,7 @@ export function RepairWorkbenchClient({
                   </div>
 
                   {entry.structured?.escalate_to_part_out && (
-                    <div className="flex items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-medium text-rose-800">
+                    <div className="flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
                       <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                       Copilot recommends stopping repair and escalating to part-out
                     </div>
@@ -481,22 +483,30 @@ export function RepairWorkbenchClient({
 
                   {entry.structured && (
                     <>
-                      <p className="font-medium text-ink-primary">
+                      <p className="font-medium leading-relaxed text-ink-primary">
                         {entry.structured.visual_observation}
                       </p>
-                      <ul className="space-y-1 text-ink-primary">
-                        {entry.structured.next_action_steps.map((act, idx) => (
-                          <li key={idx} className="flex items-start gap-1.5">
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
-                            <span>{act}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="rounded-md border border-border-hairline bg-canvas p-2.5">
+                        <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-wider text-ink-muted uppercase">
+                          Recommended Next Actions
+                        </div>
+                        <ul className="space-y-1.5 text-ink-primary">
+                          {entry.structured.next_action_steps.map((act, idx) => (
+                            <li key={idx} className="flex items-start gap-1.5">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB] dark:text-blue-400" />
+                              <span>{act}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                       {entry.structured.safety_warnings.length > 0 && (
-                        <div className="space-y-0.5 rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                        <div className="space-y-1 rounded-md border border-amber-300/80 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                          <div className="font-mono text-[10px] font-semibold tracking-wider uppercase">
+                            Safety Warning
+                          </div>
                           {entry.structured.safety_warnings.map((warn, idx) => (
-                            <div key={idx} className="flex items-start gap-1">
-                              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                            <div key={idx} className="flex items-start gap-1.5">
+                              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                               <span>{warn}</span>
                             </div>
                           ))}
@@ -516,7 +526,7 @@ export function RepairWorkbenchClient({
         )}
 
         {copilotError && (
-          <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
             {copilotError}
           </div>
         )}
@@ -548,7 +558,7 @@ export function RepairWorkbenchClient({
           )}
 
           <div className="flex items-center gap-2">
-            <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-3 text-xs font-medium text-ink-primary hover:bg-zinc-100">
+            <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-3 text-xs font-medium text-ink-primary hover:bg-zinc-100 dark:hover:bg-zinc-800">
               <Camera className="h-4 w-4 text-[#2563EB]" />
               <span className="hidden sm:inline">
                 {compressingPhoto ? 'Compressing...' : 'Snap Bench Photo'}

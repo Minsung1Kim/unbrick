@@ -31,7 +31,7 @@ export function SoldCompsQuotaMeter({
     <Card className="p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Gauge className="h-4 w-4 text-[#71717A]" />
+          <Gauge className="h-4 w-4 text-ink-muted" />
           <h2 className="text-sm font-semibold tracking-tight">
             SoldComps Monthly Quota
           </h2>
@@ -59,7 +59,7 @@ export function SoldCompsQuotaMeter({
 
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between text-xs">
-          <span className="text-[#71717A]">
+          <span className="text-ink-muted">
             Remaining Monthly Credits
           </span>
           <span className="font-mono text-sm font-semibold tabular-nums">
@@ -67,20 +67,30 @@ export function SoldCompsQuotaMeter({
           </span>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100 border border-[#E4E4E7]">
+        <div className="relative h-2 w-full overflow-hidden rounded-full border border-border-hairline bg-zinc-100 dark:bg-zinc-800">
           <div
             className={`h-full transition-all ${
               isCircuitBreaker
-                ? 'bg-[#DC2626]'
+                ? 'bg-red-500'
                 : isLowQuota
-                  ? 'bg-[#D97706]'
-                  : 'bg-[#059669]'
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-500'
             }`}
             style={{ width: `${pct}%` }}
           />
+          <div
+            className="absolute inset-y-0 w-px bg-red-500/70"
+            style={{ left: '5%' }}
+            title="Circuit breaker threshold (5 credits)"
+          />
+          <div
+            className="absolute inset-y-0 w-px bg-amber-500/70"
+            style={{ left: '15%' }}
+            title="21-day extended cache threshold (15 credits)"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#71717A] tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-muted tabular-nums">
           <span>{cachedSkuCount} SKUs cached in comp_cache</span>
           <span>
             {usageReset

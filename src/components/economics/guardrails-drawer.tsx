@@ -211,10 +211,10 @@ export function GuardrailsDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby="guardrails-drawer-title"
-            className="relative z-10 flex h-full w-full max-w-[480px] flex-col border-l border-[#E4E4E7] bg-[#FFFFFF] text-[#09090B] shadow-2xl"
+            className="relative z-10 flex h-full w-full max-w-[480px] flex-col border-l border-border-hairline bg-surface text-ink-primary shadow-2xl"
           >
             {/* Header */}
-            <div className="flex items-start justify-between border-b border-[#E4E4E7] px-5 py-4">
+            <div className="flex items-start justify-between border-b border-border-hairline px-5 py-4">
               <div>
                 <h2
                   id="guardrails-drawer-title"
@@ -222,14 +222,14 @@ export function GuardrailsDrawer({
                 >
                   Unit-Economics Guardrails
                 </h2>
-                <p className="mt-0.5 text-xs text-[#71717A]">
+                <p className="mt-0.5 text-xs text-ink-muted">
                   Live deterministic buy-in, margin, channel, and fee thresholds.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-[#71717A] transition-colors hover:bg-zinc-100 hover:text-[#09090B]"
+                className="rounded-md p-1 text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink-primary"
                 aria-label="Close guardrails drawer"
               >
                 <X className="h-4 w-4" />
@@ -246,13 +246,13 @@ export function GuardrailsDrawer({
               )}
 
               {/* Live Economics Preview */}
-              <section className="rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-3.5 space-y-3">
+              <section className="rounded-lg border border-border-hairline bg-canvas p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                       Live Economics Preview
                     </div>
-                    <div className="text-[11px] font-mono text-[#71717A] tabular-nums">
+                    <div className="text-[11px] font-mono text-ink-muted tabular-nums">
                       {BENCHMARK_DEALS[benchmark].subtitle}
                     </div>
                   </div>
@@ -261,7 +261,7 @@ export function GuardrailsDrawer({
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 rounded-md border border-[#E4E4E7] bg-[#FFFFFF] p-1">
+                <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border-hairline bg-surface p-1">
                   {(Object.keys(BENCHMARK_DEALS) as BenchmarkKey[]).map((key) => {
                     const active = benchmark === key;
                     return (
@@ -271,8 +271,8 @@ export function GuardrailsDrawer({
                         onClick={() => setBenchmark(key)}
                         className={`rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#18181B] text-[#FAFAFA]'
-                            : 'text-[#71717A] hover:text-[#09090B]'
+                            ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950'
+                            : 'text-ink-muted hover:text-ink-primary'
                         }`}
                       >
                         {BENCHMARK_DEALS[key].label}
@@ -282,8 +282,8 @@ export function GuardrailsDrawer({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-md border border-[#E4E4E7] bg-[#FFFFFF] p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-[#71717A]">
+                  <div className="rounded-md border border-border-hairline bg-surface p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-muted">
                       Expected EV
                     </div>
                     <div
@@ -296,22 +296,22 @@ export function GuardrailsDrawer({
                       {formatSignedCurrency(preview.expectedProfitEv)}
                     </div>
                   </div>
-                  <div className="rounded-md border border-[#E4E4E7] bg-[#FFFFFF] p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-[#71717A]">
+                  <div className="rounded-md border border-border-hairline bg-surface p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-muted">
                       Hourly EV
                     </div>
                     <div
                       className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
                         preview.effectiveHourlyEv >= draft.minHourlyRateTarget
-                          ? 'text-[#09090B]'
+                          ? 'text-ink-primary'
                           : 'text-[#DC2626]'
                       }`}
                     >
                       {formatCurrency(preview.effectiveHourlyEv)}/h
                     </div>
                   </div>
-                  <div className="rounded-md border border-[#E4E4E7] bg-[#FFFFFF] p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-[#71717A]">
+                  <div className="rounded-md border border-border-hairline bg-surface p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-muted">
                       Max Safe Bid
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
@@ -320,21 +320,21 @@ export function GuardrailsDrawer({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 border-t border-[#E4E4E7] pt-2 text-[11px]">
+                <div className="grid grid-cols-3 gap-2 border-t border-border-hairline pt-2 text-[11px]">
                   <div>
-                    <span className="text-[#71717A]">Net Payout </span>
+                    <span className="text-ink-muted">Net Payout </span>
                     <span className="font-mono font-medium tabular-nums">
                       {formatCurrency(preview.netPayoutWorking)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#71717A]">Fee </span>
+                    <span className="text-ink-muted">Fee </span>
                     <span className="font-mono font-medium tabular-nums">
                       {formatCurrency(preview.estChannelFee)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#71717A]">Salvage </span>
+                    <span className="text-ink-muted">Salvage </span>
                     <span className="font-mono font-medium tabular-nums">
                       {formatCurrency(preview.salvageNetFloor)}
                     </span>
@@ -342,9 +342,9 @@ export function GuardrailsDrawer({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                  <span className="text-[#71717A]">
+                  <span className="text-ink-muted">
                     Binding:{' '}
-                    <span className="font-mono font-medium text-[#09090B]">
+                    <span className="font-mono font-medium text-ink-primary">
                       {CONSTRAINT_LABELS[preview.bindingConstraint] ??
                         preview.bindingConstraint}
                     </span>
@@ -366,7 +366,7 @@ export function GuardrailsDrawer({
 
               {/* Capital & Margin Hurdles */}
               <section className="space-y-3.5">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   Capital & Margin Guardrails
                 </h3>
 
@@ -374,7 +374,7 @@ export function GuardrailsDrawer({
                   <div className="flex items-center justify-between text-xs">
                     <label
                       htmlFor="guardrail-max-buy-in"
-                      className="font-medium text-[#09090B]"
+                      className="font-medium text-ink-primary"
                     >
                       Max Buy-In Budget ($)
                     </label>
@@ -415,7 +415,7 @@ export function GuardrailsDrawer({
                   <div className="flex items-center justify-between text-xs">
                     <label
                       htmlFor="guardrail-cost-ratio"
-                      className="font-medium text-[#09090B]"
+                      className="font-medium text-ink-primary"
                     >
                       Max Total Cost Ratio (%)
                     </label>
@@ -462,7 +462,7 @@ export function GuardrailsDrawer({
                   <div className="space-y-1">
                     <label
                       htmlFor="guardrail-min-ev"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       Min Expected +EV ($)
                     </label>
@@ -489,7 +489,7 @@ export function GuardrailsDrawer({
                   <div className="space-y-1">
                     <label
                       htmlFor="guardrail-min-hourly"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       Min Hourly EV ($/hr)
                     </label>
@@ -514,12 +514,12 @@ export function GuardrailsDrawer({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-md border border-[#E4E4E7] px-3 py-2.5">
+                <div className="flex items-center justify-between rounded-md border border-border-hairline px-3 py-2.5">
                   <div>
-                    <div className="text-xs font-medium text-[#09090B]">
+                    <div className="text-xs font-medium text-ink-primary">
                       Enforce Salvage Floor
                     </div>
-                    <div className="text-[11px] text-[#71717A]">
+                    <div className="text-[11px] text-ink-muted">
                       Require part-out net floor &ge; acquisition cost
                     </div>
                   </div>
@@ -537,7 +537,7 @@ export function GuardrailsDrawer({
                     className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                       draft.enforceSalvageFloor
                         ? 'border-[#18181B] bg-[#18181B]'
-                        : 'border-[#E4E4E7] bg-zinc-200'
+                        : 'border-border-hairline bg-zinc-200 dark:bg-zinc-700'
                     }`}
                   >
                     <span
@@ -552,8 +552,8 @@ export function GuardrailsDrawer({
               </section>
 
               {/* Exit Channel & ZIP */}
-              <section className="space-y-3 border-t border-[#E4E4E7] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <section className="space-y-3 border-t border-border-hairline pt-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   Exit Channel & Operator Location
                 </h3>
 
@@ -561,7 +561,7 @@ export function GuardrailsDrawer({
                   <div className="col-span-2 space-y-1">
                     <label
                       htmlFor="guardrail-exit-channel"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       Target Exit Channel
                     </label>
@@ -574,7 +574,7 @@ export function GuardrailsDrawer({
                           e.target.value as ExitChannel,
                         )
                       }
-                      className="flex h-8 w-full rounded-md border border-[#E4E4E7] bg-[#FFFFFF] px-2.5 text-xs text-[#09090B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                      className="flex h-8 w-full rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                     >
                       {EXIT_CHANNEL_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -587,7 +587,7 @@ export function GuardrailsDrawer({
                   <div className="space-y-1">
                     <label
                       htmlFor="guardrail-zip-code"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       ZIP Code
                     </label>
@@ -604,8 +604,8 @@ export function GuardrailsDrawer({
               </section>
 
               {/* Fee & Tax Rates */}
-              <section className="space-y-3 border-t border-[#E4E4E7] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <section className="space-y-3 border-t border-border-hairline pt-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   Fee & Sales Tax Assumptions
                 </h3>
 
@@ -613,7 +613,7 @@ export function GuardrailsDrawer({
                   <div className="space-y-1">
                     <label
                       htmlFor="guardrail-ebay-fvf"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       eBay FVF (%)
                     </label>
@@ -640,7 +640,7 @@ export function GuardrailsDrawer({
                   <div className="space-y-1">
                     <label
                       htmlFor="guardrail-jawa-fee"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       Jawa Fee (%)
                     </label>
@@ -667,7 +667,7 @@ export function GuardrailsDrawer({
                   <div className="space-y-1">
                     <label
                       htmlFor="guardrail-sales-tax"
-                      className="block text-xs font-medium text-[#09090B]"
+                      className="block text-xs font-medium text-ink-primary"
                     >
                       Buyer Tax (%)
                     </label>
@@ -697,7 +697,7 @@ export function GuardrailsDrawer({
             </div>
 
             {/* Footer */}
-            <div className="border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 py-3.5 space-y-2.5">
+            <div className="border-t border-border-hairline bg-canvas px-5 py-3.5 space-y-2.5">
               {errorMessage && (
                 <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs text-[#DC2626]">
                   {errorMessage}
