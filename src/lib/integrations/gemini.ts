@@ -1,6 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, type Part } from '@google/genai';
 import { z } from 'zod';
-import type { DeviceCategory } from '../types/domain';
+import type { DeviceCategory, ExitChannel } from '../types/domain';
 
 if (typeof window !== 'undefined') {
   throw new Error(
@@ -9,13 +9,21 @@ if (typeof window !== 'undefined') {
 }
 
 export const GEMINI_STAGE2_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_COPILOT_MODEL = 'gemini-3.8-flash';
 export const GEMINI_STAGE2_FALLBACK_MODELS = [
   GEMINI_STAGE2_MODEL,
   'gemini-3.6-flash',
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash',
 ] as const;
+export const GEMINI_COPILOT_FALLBACK_MODELS = [
+  GEMINI_COPILOT_MODEL,
+  GEMINI_STAGE2_MODEL,
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+] as const;
 const MAX_TRIAGE_IMAGES = 3;
+const MAX_LOCAL_PASTE_IMAGES = 4;
 const IMAGE_FETCH_TIMEOUT_MS = 5000;
 const GEMINI_REQUEST_TIMEOUT_MS = 15000;
 
@@ -257,6 +265,7 @@ export interface TriageListingInput {
   descriptionText?: string | null;
   shortDescription?: string | null;
   imageUrls?: string[];
+  inlineImages?: InlineImageInput[];
 }
 
 export interface TriageListingResult {
@@ -303,46 +312,38 @@ function isTransientGeminiAvailabilityError(error: unknown): boolean {
   );
 }
 
-/**
- * Runs Stage 2 multimodal hardware triage using Gemini 3.5 Flash-Lite
- * (with automatic 503/429 fallback to 3.1-flash-lite / 3.5-flash),
- * placing the text part strictly before up to 3 image inlineData parts.
- */
-export async function triageListingWithGemini(
-  input: TriageListingInput,
-): Promise<TriageListingResult> {
+async function generateStructuredGeminiJson<T>(params: {
+  models: readonly string[];
+  systemInstruction: string;
+  contents: Part[];
+  responseJsonSchema: Record<string, unknown>;
+  schema: z.ZodType<T>;
+  label: string;
+  thinkingLevel?: ThinkingLevel;
+  timeoutMs?: number;
+}): Promise<{ data: T; llmModelId: string }> {
   const client = getGeminiClient();
-  const cappedUrls = (input.imageUrls ?? []).slice(0, MAX_TRIAGE_IMAGES);
-  const fetchedParts = await Promise.all(
-    cappedUrls.map((url) => fetchImageAsInlinePart(url)),
-  );
-  const imageParts = fetchedParts.filter(
-    (part): part is Part => part !== null,
-  );
-
-  // Order contents strictly with text part BEFORE image parts per Gemini best practices.
-  const contents: Part[] = [
-    { text: buildUserPrompt(input) },
-    ...imageParts,
-  ];
-
   let response: Awaited<ReturnType<typeof client.models.generateContent>> | null =
     null;
-  let usedModel: string = GEMINI_STAGE2_MODEL;
+  let usedModel: string = params.models[0] ?? GEMINI_STAGE2_MODEL;
   let lastError: unknown;
 
-  for (const model of GEMINI_STAGE2_FALLBACK_MODELS) {
+  for (const model of params.models) {
     try {
       response = await client.models.generateContent({
         model,
-        contents,
+        contents: params.contents,
         config: {
-          abortSignal: AbortSignal.timeout(GEMINI_REQUEST_TIMEOUT_MS),
-          systemInstruction: STAGE2_SYSTEM_INSTRUCTION,
-          // Gemini 3.x uses thinkingLevel: MINIMAL instead of thinkingBudget: 0 (which triggers 400 INVALID_ARGUMENT).
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          abortSignal: AbortSignal.timeout(
+            params.timeoutMs ?? GEMINI_REQUEST_TIMEOUT_MS,
+          ),
+          systemInstruction: params.systemInstruction,
+          // Gemini 3.x uses thinkingLevel rather than legacy thinkingBudget: 0.
+          thinkingConfig: {
+            thinkingLevel: params.thinkingLevel ?? ThinkingLevel.MINIMAL,
+          },
           responseMimeType: 'application/json',
-          responseJsonSchema: STAGE2_RESPONSE_JSON_SCHEMA,
+          responseJsonSchema: params.responseJsonSchema,
         },
       });
       usedModel = model;
@@ -358,12 +359,12 @@ export async function triageListingWithGemini(
   if (!response) {
     throw lastError instanceof Error
       ? lastError
-      : new Error('All Gemini Stage 2 models are temporarily unavailable.');
+      : new Error(`All Gemini ${params.label} models are temporarily unavailable.`);
   }
 
   const text = response.text?.trim();
   if (!text) {
-    throw new Error('Gemini Stage 2 triage returned an empty response.');
+    throw new Error(`Gemini ${params.label} returned an empty response.`);
   }
 
   let parsedJson: unknown;
@@ -371,16 +372,409 @@ export async function triageListingWithGemini(
     parsedJson = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `Gemini Stage 2 triage returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      `Gemini ${params.label} returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 
-  const diagnosis = stage2DiagnosisSchema.parse(parsedJson);
+  return {
+    data: params.schema.parse(parsedJson),
+    llmModelId: usedModel,
+  };
+}
+
+/**
+ * Runs Stage 2 multimodal hardware triage using Gemini 3.5 Flash-Lite
+ * (with automatic 503/429 fallback to 3.6-flash / 3.1-flash-lite / 3.5-flash),
+ * placing the text part strictly before up to 3 image inlineData parts.
+ */
+export async function triageListingWithGemini(
+  input: TriageListingInput,
+): Promise<TriageListingResult> {
+  const inlineParts: Part[] = (input.inlineImages ?? [])
+    .slice(0, MAX_TRIAGE_IMAGES)
+    .filter(
+      (img) => img.base64.trim().length > 0 && img.mimeType.startsWith('image/'),
+    )
+    .map((img) => ({
+      inlineData: {
+        mimeType: img.mimeType,
+        data: img.base64,
+      },
+    }));
+
+  const remainingSlots = Math.max(0, MAX_TRIAGE_IMAGES - inlineParts.length);
+  const cappedUrls = (input.imageUrls ?? []).slice(0, remainingSlots);
+  const fetchedParts = await Promise.all(
+    cappedUrls.map((url) => fetchImageAsInlinePart(url)),
+  );
+  const imageParts = [
+    ...inlineParts,
+    ...fetchedParts.filter((part): part is Part => part !== null),
+  ];
+
+  // Order contents strictly with text part BEFORE image parts per Gemini best practices.
+  const contents: Part[] = [
+    { text: buildUserPrompt(input) },
+    ...imageParts,
+  ];
+
+  const { data: diagnosis, llmModelId } = await generateStructuredGeminiJson({
+    models: GEMINI_STAGE2_FALLBACK_MODELS,
+    systemInstruction: STAGE2_SYSTEM_INSTRUCTION,
+    contents,
+    responseJsonSchema: STAGE2_RESPONSE_JSON_SCHEMA,
+    schema: stage2DiagnosisSchema,
+    label: 'Stage 2 triage',
+  });
 
   return {
     diagnosis,
-    llmModelId: usedModel,
+    llmModelId,
     rawJson: diagnosis,
     imagesAttached: imageParts.length,
   };
+}
+
+// ============================================================================
+// Prompt B: Local Quick-Paste & Screenshot Extractor
+// ============================================================================
+
+export const localPasteExtractionSchema = z.object({
+  source_detected: z.enum(['fb_marketplace', 'offerup', 'govdeals', 'manual']),
+  title: z.string().min(1),
+  ask_price: z.number().finite().nonnegative().nullable(),
+  price_ambiguous: z.boolean(),
+  is_local_pickup_only: z.boolean(),
+  description_clean: z.string().min(1),
+  seller_name: z.string().nullable(),
+  location_text: z.string().nullable(),
+  category_hint: z
+    .enum(['pc_gpu', 'laptop', 'phone_tablet', 'console', 'camera', 'audio'])
+    .nullable(),
+});
+
+export type LocalPasteExtraction = z.infer<typeof localPasteExtractionSchema>;
+
+export const LOCAL_PASTE_RESPONSE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'source_detected',
+    'title',
+    'ask_price',
+    'price_ambiguous',
+    'is_local_pickup_only',
+    'description_clean',
+    'seller_name',
+    'location_text',
+    'category_hint',
+  ],
+  properties: {
+    source_detected: {
+      type: 'string',
+      enum: ['fb_marketplace', 'offerup', 'govdeals', 'manual'],
+    },
+    title: { type: 'string' },
+    ask_price: { type: ['number', 'null'] },
+    price_ambiguous: { type: 'boolean' },
+    is_local_pickup_only: { type: 'boolean' },
+    description_clean: { type: 'string' },
+    seller_name: { type: ['string', 'null'] },
+    location_text: { type: ['string', 'null'] },
+    category_hint: {
+      type: ['string', 'null'],
+      enum: [
+        'pc_gpu',
+        'laptop',
+        'phone_tablet',
+        'console',
+        'camera',
+        'audio',
+        null,
+      ],
+    },
+  },
+};
+
+export const LOCAL_PASTE_SYSTEM_INSTRUCTION = `You extract structured hardware listing details from messy Facebook Marketplace, OfferUp, GovDeals, or local classifieds copy-paste text and screenshots.
+Rules:
+1. Detect source_detected: "fb_marketplace", "offerup", "govdeals", or "manual".
+2. Extract clean product title and cleaned description_clean preserving all stated faults, accessories, lock mentions, or lot counts.
+3. Extract numeric ask_price in USD. If the post uses "$1234", "$0", "OBO", "Make offer", or bundles multiple items with unclear pricing, set price_ambiguous: true.
+4. Set is_local_pickup_only: true unless shipping is explicitly offered.
+5. Never invent specs not visible in text or screenshots. Return null for unknown seller_name, location_text, or category_hint.`;
+
+export interface InlineImageInput {
+  base64: string;
+  mimeType: string;
+}
+
+export async function extractLocalListingFromPaste(input: {
+  pastedText?: string | null;
+  images?: InlineImageInput[];
+  askPriceOverride?: number | null;
+}): Promise<{
+  extraction: LocalPasteExtraction;
+  llmModelId: string;
+  imagesAttached: number;
+}> {
+  const imageParts: Part[] = (input.images ?? [])
+    .slice(0, MAX_LOCAL_PASTE_IMAGES)
+    .filter((img) => img.base64.trim().length > 0 && img.mimeType.startsWith('image/'))
+    .map((img) => ({
+      inlineData: {
+        mimeType: img.mimeType,
+        data: img.base64,
+      },
+    }));
+
+  const textBody = [
+    input.pastedText?.trim()
+      ? `Raw Pasted Listing Text:\n${input.pastedText.trim()}`
+      : 'No raw text pasted; inspect the attached screenshots carefully.',
+    input.askPriceOverride !== null && input.askPriceOverride !== undefined
+      ? `Operator Ask Price Override (USD): $${input.askPriceOverride.toFixed(2)}`
+      : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n\n');
+
+  const contents: Part[] = [{ text: textBody }, ...imageParts];
+
+  const { data: extraction, llmModelId } = await generateStructuredGeminiJson({
+    models: GEMINI_STAGE2_FALLBACK_MODELS,
+    systemInstruction: LOCAL_PASTE_SYSTEM_INSTRUCTION,
+    contents,
+    responseJsonSchema: LOCAL_PASTE_RESPONSE_JSON_SCHEMA,
+    schema: localPasteExtractionSchema,
+    label: 'Prompt B local paste extraction',
+  });
+
+  return {
+    extraction,
+    llmModelId,
+    imagesAttached: imageParts.length,
+  };
+}
+
+// ============================================================================
+// Prompt C: iFixit-Grounded Repair Bench Copilot
+// ============================================================================
+
+export const repairCopilotResponseSchema = z.object({
+  referenced_step_number: z.number().int().positive().nullable(),
+  visual_observation: z.string().min(1),
+  next_action_steps: z.array(z.string().min(1)).min(1).max(5),
+  safety_warnings: z.array(z.string().min(1)).max(5),
+  escalate_to_part_out: z.boolean(),
+  uncertainty_note: z.string().nullable(),
+});
+
+export type RepairCopilotResponse = z.infer<typeof repairCopilotResponseSchema>;
+
+export const COPILOT_RESPONSE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'referenced_step_number',
+    'visual_observation',
+    'next_action_steps',
+    'safety_warnings',
+    'escalate_to_part_out',
+    'uncertainty_note',
+  ],
+  properties: {
+    referenced_step_number: { type: ['integer', 'null'] },
+    visual_observation: { type: 'string' },
+    next_action_steps: { type: 'array', items: { type: 'string' }, maxItems: 5 },
+    safety_warnings: { type: 'array', items: { type: 'string' }, maxItems: 5 },
+    escalate_to_part_out: { type: 'boolean' },
+    uncertainty_note: { type: ['string', 'null'] },
+  },
+};
+
+export const REPAIR_COPILOT_SYSTEM_INSTRUCTION = `You are an expert bench electronics repair copilot assisting a technician during hardware disassembly and reassembly.
+Rules:
+1. Ground every recommendation strictly in the provided <ifixit_context> guide steps/tools and the user's bench photo or question.
+2. Reference the exact step number (referenced_step_number) when applicable, or null if no specific guide step matches.
+3. Provide 1-5 concise, actionable next_action_steps and always include relevant safety_warnings (battery disconnect, ESD, stripped fasteners, hot-air/capacitor hazards).
+4. Set escalate_to_part_out: true if visual evidence or symptoms show torn PCB pads, burned silicon, heavy board corrosion, or unrecoverable damage beyond modular repair.
+5. Never hallucinate unseen components. If the photo is blurry or the symptom is ambiguous, explain what needs clearer inspection in uncertainty_note.`;
+
+export interface RepairCopilotInput {
+  deviceModel: string;
+  faultSummary: string;
+  userQuestion: string;
+  ifixitContext?: {
+    guideTitle: string;
+    guideUrl: string;
+    tools: string[];
+    steps: Array<{ stepNumber: number; title: string; text: string }>;
+    completedStepNumbers: number[];
+  } | null;
+  recentTurns?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  benchPhoto?: InlineImageInput | null;
+}
+
+export async function askRepairCopilot(input: RepairCopilotInput): Promise<{
+  reply: RepairCopilotResponse;
+  llmModelId: string;
+  photoAttached: boolean;
+}> {
+  const ctx = input.ifixitContext;
+  const ifixitBlock = ctx
+    ? [
+        '<ifixit_context>',
+        `Guide: ${ctx.guideTitle} (${ctx.guideUrl})`,
+        `Tools: ${ctx.tools.length > 0 ? ctx.tools.join(', ') : 'Standard precision toolkit'}`,
+        `Completed Steps: ${ctx.completedStepNumbers.length > 0 ? ctx.completedStepNumbers.join(', ') : 'None yet'}`,
+        'Steps:',
+        ...ctx.steps
+          .slice(0, 25)
+          .map(
+            (s) =>
+              `  Step ${s.stepNumber}: ${s.title || 'Procedure'} — ${s.text.slice(0, 260)}`,
+          ),
+        '</ifixit_context>',
+      ].join('\n')
+    : '<ifixit_context>\nNo linked iFixit guide is attached to this repair; give general modular diagnostics and safety warnings.\n</ifixit_context>';
+
+  const historyBlock =
+    input.recentTurns && input.recentTurns.length > 0
+      ? [
+          'Recent Bench Chat:',
+          ...input.recentTurns
+            .slice(-4)
+            .map((t) => `${t.role.toUpperCase()}: ${t.text}`),
+        ].join('\n')
+      : null;
+
+  const promptText = [
+    `Device: ${input.deviceModel}`,
+    `Initial Triage Fault: ${input.faultSummary}`,
+    ifixitBlock,
+    historyBlock,
+    `Technician Question: ${input.userQuestion}`,
+  ]
+    .filter((v): v is string => Boolean(v))
+    .join('\n\n');
+
+  const contents: Part[] = [{ text: promptText }];
+  let photoAttached = false;
+  if (
+    input.benchPhoto &&
+    input.benchPhoto.base64.trim().length > 0 &&
+    input.benchPhoto.mimeType.startsWith('image/')
+  ) {
+    contents.push({
+      inlineData: {
+        mimeType: input.benchPhoto.mimeType,
+        data: input.benchPhoto.base64,
+      },
+    });
+    photoAttached = true;
+  }
+
+  const { data: reply, llmModelId } = await generateStructuredGeminiJson({
+    models: GEMINI_COPILOT_FALLBACK_MODELS,
+    systemInstruction: REPAIR_COPILOT_SYSTEM_INSTRUCTION,
+    contents,
+    responseJsonSchema: COPILOT_RESPONSE_JSON_SCHEMA,
+    schema: repairCopilotResponseSchema,
+    label: 'Prompt C repair copilot',
+    timeoutMs: 25000,
+  });
+
+  return { reply, llmModelId, photoAttached };
+}
+
+// ============================================================================
+// Prompt D: Resale Copywriter
+// ============================================================================
+
+export const resaleListingCopySchema = z.object({
+  target_channel: z.enum([
+    'ebay',
+    'ebay_store_pc',
+    'jawa',
+    'swappa',
+    'local_cash',
+  ]),
+  listing_title: z.string().min(1).max(120),
+  condition_summary: z.string().min(1),
+  body_markdown: z.string().min(1),
+  testing_checklist: z.array(z.string().min(1)).min(1).max(8),
+  disclosure_bullets: z.array(z.string().min(1)).max(6),
+  suggested_list_price_usd: z.number().finite().positive(),
+});
+
+export type ResaleListingCopy = z.infer<typeof resaleListingCopySchema>;
+
+export const RESALE_COPY_RESPONSE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'target_channel',
+    'listing_title',
+    'condition_summary',
+    'body_markdown',
+    'testing_checklist',
+    'disclosure_bullets',
+    'suggested_list_price_usd',
+  ],
+  properties: {
+    target_channel: {
+      type: 'string',
+      enum: ['ebay', 'ebay_store_pc', 'jawa', 'swappa', 'local_cash'],
+    },
+    listing_title: { type: 'string' },
+    condition_summary: { type: 'string' },
+    body_markdown: { type: 'string' },
+    testing_checklist: { type: 'array', items: { type: 'string' }, maxItems: 8 },
+    disclosure_bullets: { type: 'array', items: { type: 'string' }, maxItems: 6 },
+    suggested_list_price_usd: { type: 'number' },
+  },
+};
+
+export const RESALE_COPY_SYSTEM_INSTRUCTION = `You write transparent, high-converting hardware resale listing copy grounded strictly in the verified repair bench log.
+Rules:
+1. Tailor tone and formatting for target_channel (eBay / eBay Store PC <=80 char SEO title, Jawa PC gamer clarity, Swappa strict condition honesty, Local Cash concise pickup summary).
+2. Accurately disclose any replaced parts, repairs performed, and current functional/cosmetic condition — never conceal defects or fabricate tests not logged.
+3. Distinguish between "Refurbished / Tested Working" (when repair_succeeded is true) and "For Parts / Salvage" (when repair_succeeded is false).`;
+
+export interface GenerateResaleCopyInput {
+  deviceModel: string;
+  category: DeviceCategory;
+  targetChannel: ExitChannel;
+  faultSummary: string;
+  repairSucceeded: boolean;
+  partsReplaced: string[];
+  notes?: string | null;
+  suggestedPriceUsd: number;
+}
+
+export async function generateResaleListingCopy(
+  input: GenerateResaleCopyInput,
+): Promise<{ copy: ResaleListingCopy; llmModelId: string }> {
+  const promptText = [
+    `Device Model: ${input.deviceModel}`,
+    `Category: ${input.category}`,
+    `Target Exit Channel: ${input.targetChannel}`,
+    `Initial Fault Summary: ${input.faultSummary}`,
+    `Repair Outcome: ${input.repairSucceeded ? 'Fixed / Tested Working' : 'Failed / Selling For Parts'}`,
+    `Parts Replaced / Planned: ${input.partsReplaced.length > 0 ? input.partsReplaced.join(', ') : 'None logged'}`,
+    `Technician Notes: ${input.notes?.trim() || 'No extra technician notes logged.'}`,
+    `Anchor List Price (USD): $${input.suggestedPriceUsd.toFixed(2)}`,
+  ].join('\n');
+
+  const { data: copy, llmModelId } = await generateStructuredGeminiJson({
+    models: GEMINI_STAGE2_FALLBACK_MODELS,
+    systemInstruction: RESALE_COPY_SYSTEM_INSTRUCTION,
+    contents: [{ text: promptText }],
+    responseJsonSchema: RESALE_COPY_RESPONSE_JSON_SCHEMA,
+    schema: resaleListingCopySchema,
+    label: 'Prompt D resale copywriter',
+  });
+
+  return { copy, llmModelId };
 }

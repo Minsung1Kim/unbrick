@@ -7,12 +7,12 @@ import { BarChart3, Layers, ListFilter, Wrench } from 'lucide-react';
 const NAV_ITEMS = [
   { href: '/deals', label: 'Deal Feed', icon: Layers, disabled: false },
   { href: '/watchlists', label: 'Watchlists', icon: ListFilter, disabled: false },
-  { href: '/bench', label: 'Repair Bench', icon: Wrench, disabled: true },
+  { href: '/bench', label: 'Repair Bench', icon: Wrench, disabled: false },
   {
     href: '/analytics',
     label: 'P&L & Calibration',
     icon: BarChart3,
-    disabled: true,
+    disabled: false,
   },
 ] as const;
 

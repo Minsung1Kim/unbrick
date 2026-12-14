@@ -11,6 +11,10 @@ import { DEMO_COOKIE_NAME, DEMO_USER_ID } from '@/lib/types/domain';
 import { GuardrailsProvider } from '@/components/economics/guardrails-context';
 import { GuardrailsDrawer } from '@/components/economics/guardrails-drawer';
 import { AppSidebarNav } from '@/components/layout/app-sidebar-nav';
+import { CommandMenu } from '@/components/layout/command-menu';
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
+import { PwaRegistrar } from '@/components/layout/pwa-registrar';
+import { QuickPasteModal } from '@/components/quick-paste/quick-paste-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -78,15 +82,13 @@ export default async function AppLayout({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
+          <PwaRegistrar />
           <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-border-hairline bg-surface px-4">
             <div className="flex items-center gap-3">
               <span className="text-xs font-medium text-ink-muted lg:hidden">
                 Unbrick
               </span>
-              <div className="hidden sm:flex items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-muted">
-                <span>Search deals or jump</span>
-                <kbd className="font-mono text-[10px] text-ink-primary">⌘K</kbd>
-              </div>
+              <CommandMenu isDemoMode={isDemoMode} />
             </div>
 
             <div className="flex items-center gap-2">
@@ -100,7 +102,9 @@ export default async function AppLayout({
             </div>
           </header>
 
-          <main className="flex-1 p-4 lg:p-6">{children}</main>
+          <main className="flex-1 p-4 pb-20 md:pb-6 lg:p-6">{children}</main>
+          <QuickPasteModal isDemoMode={isDemoMode} />
+          <MobileBottomNav />
         </div>
       </div>
     </GuardrailsProvider>

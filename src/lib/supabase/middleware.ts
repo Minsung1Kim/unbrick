@@ -2,7 +2,16 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DEMO_COOKIE_NAME } from '@/lib/types/domain';
 
-const PUBLIC_PATHS = ['/login', '/auth/callback', '/auth/demo', '/auth/signout'];
+const PUBLIC_PATHS = [
+  '/login',
+  '/auth/callback',
+  '/auth/demo',
+  '/auth/signout',
+  '/manifest.webmanifest',
+  '/sw.js',
+  '/~offline',
+  '/icons',
+];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

@@ -111,6 +111,15 @@ export function GuardrailsDrawer({
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
+    function handleOpenEvent() {
+      setOpen(true);
+    }
+    window.addEventListener('unbrick:open-guardrails', handleOpenEvent);
+    return () =>
+      window.removeEventListener('unbrick:open-guardrails', handleOpenEvent);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
