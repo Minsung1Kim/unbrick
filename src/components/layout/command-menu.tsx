@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   BarChart3,
@@ -169,87 +170,90 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         </kbd>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/35 px-4 pt-20 backdrop-blur-[1px]"
-          onClick={closeAndReset}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Command palette"
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-lg overflow-hidden rounded-lg border border-border-hairline bg-surface shadow-lg"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/35 px-4 pt-20 backdrop-blur-[1px]"
+            onClick={closeAndReset}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette"
           >
-            <div className="flex items-center gap-2 border-b border-border-hairline px-3 py-2.5">
-              <Search className="h-4 w-4 text-ink-muted" />
-              <input
-                ref={inputRef}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActiveIndex(0);
-                }}
-                onKeyDown={handleInputKeyDown}
-                placeholder="Jump to page or run action..."
-                className="w-full bg-transparent text-sm text-ink-primary outline-none placeholder:text-ink-muted"
-              />
-              <button
-                type="button"
-                onClick={closeAndReset}
-                aria-label="Close command menu"
-                className="rounded p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink-primary"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <div
+              className="w-full max-w-lg overflow-hidden rounded-lg border border-border-hairline bg-surface shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2 border-b border-border-hairline px-3 py-2.5">
+                <Search className="h-4 w-4 text-ink-muted" />
+                <input
+                  ref={inputRef}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveIndex(0);
+                  }}
+                  onKeyDown={handleInputKeyDown}
+                  placeholder="Jump to page or run action..."
+                  className="w-full bg-transparent text-sm text-ink-primary outline-none placeholder:text-ink-muted"
+                />
+                <button
+                  type="button"
+                  onClick={closeAndReset}
+                  aria-label="Close command menu"
+                  className="rounded p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-            <div className="max-h-80 overflow-y-auto p-1.5">
-              {filtered.length === 0 ? (
-                <div className="px-3 py-6 text-center text-xs text-ink-muted">
-                  No matching commands.
-                </div>
-              ) : (
-                filtered.map((item, idx) => {
-                  const Icon = item.icon;
-                  const isActive = idx === activeIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onClick={() => runAction(item)}
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${
-                        isActive ? 'bg-zinc-100' : 'hover:bg-zinc-50'
-                      }`}
-                    >
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border-hairline bg-surface text-ink-primary">
-                        <Icon className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-medium text-ink-primary">
-                            {item.label}
-                          </span>
-                          <span className="font-mono text-[10px] text-ink-muted">
-                            {item.group}
-                          </span>
+              <div className="max-h-80 overflow-y-auto p-1.5">
+                {filtered.length === 0 ? (
+                  <div className="px-3 py-6 text-center text-xs text-ink-muted">
+                    No matching commands.
+                  </div>
+                ) : (
+                  filtered.map((item, idx) => {
+                    const Icon = item.icon;
+                    const isActive = idx === activeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={() => runAction(item)}
+                        className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${
+                          isActive ? 'bg-zinc-100' : 'hover:bg-zinc-50'
+                        }`}
+                      >
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border-hairline bg-surface text-ink-primary">
+                          <Icon className="h-3.5 w-3.5" />
                         </div>
-                        <p className="truncate text-[11px] text-ink-muted">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                      {isActive && (
-                        <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                      )}
-                    </button>
-                  );
-                })
-              )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-ink-primary">
+                              {item.label}
+                            </span>
+                            <span className="font-mono text-[10px] text-ink-muted">
+                              {item.group}
+                            </span>
+                          </div>
+                          <p className="truncate text-[11px] text-ink-muted">
+                            {item.subtitle}
+                          </p>
+                        </div>
+                        {isActive && (
+                          <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

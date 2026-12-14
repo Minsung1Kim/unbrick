@@ -93,12 +93,12 @@ export function ResaleCopyPanel({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <select
             value={channel}
             onChange={(e) => setChannel(e.target.value as ExitChannel)}
             aria-label="Target resale channel"
-            className="h-8 rounded-md border border-border-hairline bg-canvas px-2 text-xs text-ink-primary"
+            className="h-8 min-w-0 max-w-full flex-1 rounded-md border border-border-hairline bg-canvas px-2 text-xs text-ink-primary sm:flex-initial"
           >
             {EXIT_CHANNEL_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>

@@ -123,6 +123,15 @@ describe('Gemini Prompts B, C, and D', () => {
     expect(mockGenerateContent.mock.calls[0][0].model).toBe(
       GEMINI_COPILOT_MODEL,
     );
+    expect(mockGenerateContent.mock.calls[0][0].config.thinkingConfig).toEqual({
+      thinkingLevel: 'LOW',
+    });
+    expect(mockGenerateContent.mock.calls[1][0].model).toBe(
+      GEMINI_STAGE2_MODEL,
+    );
+    expect(mockGenerateContent.mock.calls[1][0].config.thinkingConfig).toEqual({
+      thinkingLevel: 'MINIMAL',
+    });
     expect(res.llmModelId).toBe(GEMINI_STAGE2_MODEL);
     expect(res.photoAttached).toBe(true);
     expect(res.reply.referenced_step_number).toBe(4);

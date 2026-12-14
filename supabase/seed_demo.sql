@@ -170,7 +170,7 @@ insert into public.ifixit_guide_cache (
     'Lenovo ThinkPad Laptop',
     'Moderate',
     2700,
-    'https://www.ifixit.com/Guide/Lenovo+ThinkPad+T14+Gen+2+Screen+Replacement/147501',
+    'https://www.ifixit.com/Guide/Lenovo+ThinkPad+T14+Gen+3+Screen+Replacement/187743',
     '[
       {"text": "Phillips #0 Screwdriver", "url": "https://www.ifixit.com/Store/Tools/Phillips-0-Screwdriver/IF145-006"},
       {"text": "iFixit Opening Pick", "url": "https://www.ifixit.com/Store/Tools/iFixit-Opening-Picks-Set-of-6/IF145-123"},
@@ -194,7 +194,7 @@ insert into public.ifixit_guide_cache (
     'PC Graphics Card',
     'Moderate',
     3000,
-    'https://www.ifixit.com/Guide/ASUS+ROG+Strix+RTX+3080+Fan+Replacement/152100',
+    'https://www.ifixit.com/Guide/Replacing+the+thermal+paste+on+a+graphics+card/150355',
     '[
       {"text": "Phillips #00 Screwdriver", "url": "https://www.ifixit.com/Store/Tools/Phillips-00-Screwdriver/IF145-005"},
       {"text": "Isopropyl Alcohol 99%", "url": "https://www.ifixit.com/Tools"},
@@ -216,7 +216,7 @@ insert into public.ifixit_guide_cache (
     'Sony Console',
     'Moderate',
     3600,
-    'https://www.ifixit.com/Guide/PlayStation+5+Fan+Replacement/141723',
+    'https://www.ifixit.com/Guide/How+to+Open+and+Clean+a+PlayStation+5/174398',
     '[
       {"text": "TR9 Torx Security Screwdriver", "url": "https://www.ifixit.com/Store/Tools/TR9-Torx-Security-Screwdriver/IF145-024"},
       {"text": "Spudger", "url": "https://www.ifixit.com/Store/Tools/Spudger/IF145-002"}
@@ -237,7 +237,7 @@ insert into public.ifixit_guide_cache (
     'Apple Phone',
     'Moderate',
     2400,
-    'https://www.ifixit.com/Guide/iPhone+14+Battery+Replacement/153282',
+    'https://www.ifixit.com/Guide/iPhone+14+Battery+Replacement/152966',
     '[
       {"text": "P2 Pentalobe Screwdriver", "url": "https://www.ifixit.com/Store/Tools/P2-Pentalobe-Screwdriver-iPhone/IF145-096"},
       {"text": "Tri-point Y000 Screwdriver", "url": "https://www.ifixit.com/Store/Tools/Tri-point-Y000-Screwdriver/IF145-306"},
@@ -261,7 +261,7 @@ insert into public.ifixit_guide_cache (
     'Sony Camera',
     'Easy',
     900,
-    'https://www.ifixit.com/Guide/Sony+a7+III+Battery+Door+Replacement/140210',
+    'https://www.ifixit.com/Guide/Sony+a7iii+Disassembly/166520',
     '[
       {"text": "Precision Tweezers", "url": "https://www.ifixit.com/Tools"},
       {"text": "DeoxIT Contact Cleaner", "url": "https://www.ifixit.com/Tools"}
@@ -281,7 +281,7 @@ insert into public.ifixit_guide_cache (
     'Nintendo Console',
     'Moderate',
     2400,
-    'https://www.ifixit.com/Guide/Nintendo+Switch+OLED+Model+Fan+Replacement/150112',
+    'https://www.ifixit.com/Guide/Nintendo+Switch+OLED+Model+Screen+Replacement/150112',
     '[
       {"text": "Tri-point Y00 Screwdriver", "url": "https://www.ifixit.com/Store/Tools/Tri-point-Y00-Screwdriver/IF145-307"},
       {"text": "Phillips #000 Screwdriver", "url": "https://www.ifixit.com/Tools"}
@@ -294,7 +294,13 @@ insert into public.ifixit_guide_cache (
     now() - interval '2 days',
     now() + interval '365 days'
   )
-on conflict (guide_id) do nothing;
+on conflict (guide_id) do update set
+  title = excluded.title,
+  difficulty = excluded.difficulty,
+  guide_url = excluded.guide_url,
+  tools = excluded.tools,
+  parts = excluded.parts,
+  steps = excluded.steps;
 
 -- 4. Demo Listings (18 listings across all 6 categories & every status)
 insert into public.listings (
@@ -308,7 +314,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000001'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000001'::uuid,
-    'ebay', 'demo-ebay-t14-001', 'https://www.ebay.com/itm/demo-t14-001',
+    'ebay', 'demo-ebay-t14-001', 'https://www.ebay.com/sch/i.html?_nkw=Lenovo+ThinkPad+T14+Gen+2&LH_ItemCondition=7000',
     'laptop', 'Lenovo ThinkPad T14 Gen 2 i5-1145G7 16GB — Cracked Screen Boots BIOS',
     'Company off-lease ThinkPad T14 Gen 2. Screen has hairline crack on right side, external HDMI works fine and boots straight to BIOS with no supervisor lock. No charger included.',
     'For parts or not working', 'FIXED_PRICE', 68.00, 14.00, 0,
@@ -320,7 +326,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000002'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000002'::uuid,
-    'ebay', 'demo-ebay-3080-002', 'https://www.ebay.com/itm/demo-3080-002',
+    'ebay', 'demo-ebay-3080-002', 'https://www.ebay.com/sch/i.html?_nkw=ASUS+ROG+Strix+RTX+3080&LH_ItemCondition=7000',
     'pc_gpu', 'ASUS ROG Strix RTX 3080 10GB GDDR6X — Rattling / Dead Fans Clean POST',
     'Card displays video cleanly and passes Windows boot, but center and right cooling fans rattle and stall under load. Factory warranty seal intact.',
     'For parts or not working', 'BEST_OFFER', 110.00, 14.00, 0,
@@ -344,7 +350,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000004'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000004'::uuid,
-    'gsa_auctions', 'demo-gsa-denon-004', 'https://gsaauctions.gov/demo-004',
+    'gsa_auctions', 'demo-gsa-denon-004', 'https://gsaauctions.gov/auctions/home',
     'audio', 'Denon AVR-S760H 7.2Ch 8K Receiver — Blown Main Fuse / No Remote',
     'Unit went dark after power strip surge. No burning smell, fuse on power inlet board is visibly blown.',
     'For parts or not working', 'AUCTION', 65.00, 18.00, 2,
@@ -356,7 +362,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000005'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000003'::uuid,
-    'shopgoodwill', 'demo-sgw-swoled-005', 'https://shopgoodwill.com/item/demo-005',
+    'shopgoodwill', 'demo-sgw-swoled-005', 'https://shopgoodwill.com/categories/computers-electronics',
     'console', 'Nintendo Switch OLED Tablet Only — Loud Fan Overheats After 10m',
     'Boots to home screen, touchscreen and Joy-Con rails work. Internal fan buzzes loudly and shuts down from heat after 10 minutes.',
     'For parts or not working', 'AUCTION', 72.00, 11.00, 3,
@@ -368,7 +374,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000006'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     null,
-    'ebay', 'demo-ebay-a7iii-006', 'https://www.ebay.com/itm/demo-a7iii-006',
+    'ebay', 'demo-ebay-a7iii-006', 'https://www.ebay.com/sch/i.html?_nkw=Sony+Alpha+a7+III&LH_ItemCondition=7000',
     'camera', 'Sony Alpha a7 III Body — Corroded Battery Door Latch, Clean Sensor',
     'Battery door spring latch snapped and contacts show mild green oxidation. Sensor glass is spotless.',
     'For parts or not working', 'FIXED_PRICE', 190.00, 12.00, 0,
@@ -380,7 +386,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000007'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000001'::uuid,
-    'ebay', 'demo-ebay-x1c9-007', 'https://www.ebay.com/itm/demo-x1c9-007',
+    'ebay', 'demo-ebay-x1c9-007', 'https://www.ebay.com/sch/i.html?_nkw=ThinkPad+X1+Carbon+Gen+9&LH_ItemCondition=7000',
     'laptop', 'Lenovo ThinkPad X1 Carbon Gen 9 — Untested No USB-C Charger',
     'Estate cleanout find, clean 14 inch screen and intact chassis. Untested because we do not have a 65W USB-C charger.',
     'For parts or not working', 'FIXED_PRICE', 125.00, 14.00, 0,
@@ -392,7 +398,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000008'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     null,
-    'ebay', 'demo-ebay-mbp-008', 'https://www.ebay.com/itm/demo-mbp-008',
+    'ebay', 'demo-ebay-mbp-008', 'https://www.ebay.com/sch/i.html?_nkw=MacBook+Pro+13+M1&LH_ItemCondition=7000',
     'laptop', 'Apple MacBook Pro 13 M1 2020 — Activation Lock / MDM Enrolled',
     'Powers on cleanly to macOS setup assistant requesting company Remote Management login. Sold as parts.',
     'For parts or not working', 'FIXED_PRICE', 145.00, 12.00, 0,
@@ -404,7 +410,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000009'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000002'::uuid,
-    'ebay', 'demo-ebay-3070-009', 'https://www.ebay.com/itm/demo-3070-009',
+    'ebay', 'demo-ebay-3070-009', 'https://www.ebay.com/sch/i.html?_nkw=EVGA+RTX+3070+FTW3&LH_ItemCondition=7000',
     'pc_gpu', 'EVGA RTX 3070 FTW3 Ultra — Error Code 43 Green Artifact Lines',
     'Shows green horizontal artifact blocks on BIOS POST and stops in Windows Device Manager with Error Code 43.',
     'For parts or not working', 'FIXED_PRICE', 120.00, 14.00, 0,
@@ -416,7 +422,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000010'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000003'::uuid,
-    'ebay', 'demo-ebay-box-010', 'https://www.ebay.com/itm/demo-box-010',
+    'ebay', 'demo-ebay-box-010', 'https://www.ebay.com/sch/i.html?_nkw=PlayStation+5+Disc&LH_ItemCondition=7000',
     'console', 'Sony PlayStation 5 Disc Retail Empty Box Only + Foam Inserts',
     'Original retail cardboard box and cardboard inserts ONLY. No console or cables included.',
     'For parts or not working', 'FIXED_PRICE', 28.00, 12.00, 0,
@@ -428,7 +434,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000011'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000001'::uuid,
-    'ebay', 'demo-pur-t14-011', 'https://www.ebay.com/itm/demo-pur-011',
+    'ebay', 'demo-pur-t14-011', 'https://www.ebay.com/sch/i.html?_nkw=Lenovo+ThinkPad+T14+Gen+2&LH_ItemCondition=7000',
     'laptop', 'Lenovo ThinkPad T14 Gen 2 — Cracked FHD LCD (Bench Active)',
     'Cracked panel, boots to BIOS cleanly.', 'For parts or not working', 'FIXED_PRICE',
     68.00, 14.00, 0, 'corp_refresh_ca', 820, 99.70, true, '{}',
@@ -448,7 +454,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000013'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000001'::uuid,
-    'ebay', 'demo-pur-t14-013', 'https://www.ebay.com/itm/demo-pur-013',
+    'ebay', 'demo-pur-t14-013', 'https://www.ebay.com/sch/i.html?_nkw=Lenovo+ThinkPad+T14+Gen+2&LH_ItemCondition=7000',
     'laptop', 'Lenovo ThinkPad T14 Gen 2 — Missing SSD + Dead Fan (Closed Win)',
     'No NVMe drive and noisy fan.', 'For parts or not working', 'FIXED_PRICE',
     74.00, 14.00, 0, 'bayarea_it', 1100, 99.50, true, '{}',
@@ -458,7 +464,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000014'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000002'::uuid,
-    'ebay', 'demo-pur-3080-014', 'https://www.ebay.com/itm/demo-pur-014',
+    'ebay', 'demo-pur-3080-014', 'https://www.ebay.com/sch/i.html?_nkw=ASUS+ROG+Strix+RTX+3080&LH_ItemCondition=7000',
     'pc_gpu', 'ASUS ROG Strix RTX 3080 10GB — Dead Cooling Fans (Closed Jawa Win)',
     'Clean POST, 2 fans dead.', 'For parts or not working', 'BEST_OFFER',
     112.00, 14.00, 0, 'gamer_rig_parts', 290, 99.10, false, '{}',
@@ -478,7 +484,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000016'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000003'::uuid,
-    'shopgoodwill', 'demo-pur-ps5-016', 'https://shopgoodwill.com/item/demo-016',
+    'shopgoodwill', 'demo-pur-ps5-016', 'https://shopgoodwill.com/categories/computers-electronics',
     'console', 'Sony PS5 Disc — Thermal Shutdown / Blocked Fan (Closed Local Win)',
     'Powers on, shuts down after 15 mins in game.', 'For parts or not working', 'AUCTION',
     130.00, 16.00, 4, 'goodwill_sd', 5300, 99.00, false, '{}',
@@ -488,7 +494,7 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000017'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000004'::uuid,
-    'gsa_auctions', 'demo-pur-denon-017', 'https://gsaauctions.gov/demo-017',
+    'gsa_auctions', 'demo-pur-denon-017', 'https://gsaauctions.gov/auctions/home',
     'audio', 'Denon AVR-S760H 7.2 Receiver — Blown Fuse (Closed eBay Win)',
     'Blown inlet fuse.', 'For parts or not working', 'AUCTION',
     58.00, 18.00, 1, 'gsa_fed_surplus', 9900, 99.90, false, '{}',
@@ -498,15 +504,16 @@ insert into public.listings (
     '20000000-0000-4000-8000-000000000018'::uuid,
     '00000000-0000-0000-0000-000000000001'::uuid,
     '10000000-0000-4000-8000-000000000001'::uuid,
-    'ebay', 'demo-pur-x1c9-018', 'https://www.ebay.com/itm/demo-pur-018',
+    'ebay', 'demo-pur-x1c9-018', 'https://www.ebay.com/sch/i.html?_nkw=ThinkPad+X1+Carbon+Gen+9&LH_ItemCondition=7000',
     'laptop', 'Lenovo ThinkPad X1 Carbon Gen 9 — Hidden Board Liquid Short (Parted Out)',
     'Listed as battery issue; arrived with concealed board corrosion around USB-C PD IC.', 'For parts or not working', 'FIXED_PRICE',
     115.00, 14.00, 0, 'untested_lot_llc', 94, 96.40, false, '{}',
     'purchased', 'PASS_CANDIDATE', 0.7800, true, now() - interval '33 days'
   )
-on conflict (id) do nothing;
+on conflict (id) do update set
+  source_url = excluded.source_url;
 
--- 5. Demo Diagnoses (for listings 1..9 and 11..18; listing 10 was stage1_rejected before Stage 2)
+-- 5. Demo Diagnoses
 insert into public.diagnoses (
   listing_id, user_id, schema_version, llm_model_id, normalized_model, normalized_sku_key,
   predicted_fault_code, fault_summary, repair_tier, hard_disqualifiers, visual_red_flags,

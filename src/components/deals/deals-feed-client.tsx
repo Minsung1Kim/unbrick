@@ -1,14 +1,13 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Cpu, Loader2, Play } from 'lucide-react';
+import { Loader2, Play } from 'lucide-react';
 import { evaluateUnitEconomics } from '@/lib/economics/engine';
 import type { DealFeedRow, UserGuardrailSettings } from '@/lib/types/domain';
 import type { VerticalSliceSummary } from '@/lib/pipeline/vertical-slice';
 import { useGuardrailsContext } from '@/components/economics/guardrails-context';
+import { SafeListingImage } from './safe-listing-image';
 import {
   DealInspectorSheet,
   type EvaluatedDealRow,
@@ -228,6 +227,10 @@ export function DealsFeedClient({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -524,16 +527,11 @@ export function DealsFeedClient({
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#E4E4E7] bg-[#FAFAFA]">
-                            {thumb ? (
-                              <img
-                                src={thumb}
-                                alt={row.listing.title}
-                                loading="lazy"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Cpu className="h-4 w-4 text-[#71717A]" />
-                            )}
+                            <SafeListingImage
+                              src={thumb}
+                              alt={row.listing.title}
+                              variant="thumb"
+                            />
                           </div>
                           <div className="min-w-0">
                             <div className="truncate font-medium text-[#09090B]">

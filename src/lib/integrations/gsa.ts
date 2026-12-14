@@ -138,7 +138,7 @@ export async function searchGsaAuctions(
     const sourceUrl =
       row.itemURL?.trim() ||
       row.url?.trim() ||
-      `https://gsaauctions.gov/auctions/preview/${encodeURIComponent(externalId)}`;
+      'https://gsaauctions.gov/auctions/home';
 
     const askPrice = toNumber(
       row.currentBid ?? row.highBidAmount ?? row.reserveAmount,

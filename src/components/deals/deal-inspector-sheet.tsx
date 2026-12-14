@@ -1,7 +1,5 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,6 +17,7 @@ import {
 } from 'lucide-react';
 import { updateListingStatusAction } from '@/app/(app)/actions/deals';
 import type { DealFeedRow } from '@/lib/types/domain';
+import { SafeListingImage } from '@/components/deals/safe-listing-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -190,15 +189,27 @@ export function DealInspectorSheet({
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
                 1 · Photos &amp; Visual Triage
               </span>
-              <a
-                href={listing.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
-              >
-                Source Listing
-                <ExternalLink className="h-3 w-3" />
-              </a>
+              {listing.sourceUrl.includes('unbrick.local') ? (
+                <span className="inline-flex items-center rounded border border-[#E4E4E7] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-medium text-[#71717A]">
+                  Local Quick-Paste Entry
+                </span>
+              ) : (
+                <a
+                  href={listing.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
+                >
+                  {listing.sourceUrl.includes('/sch/i.html')
+                    ? 'Search Similar on eBay'
+                    : listing.sourceUrl.includes('shopgoodwill.com/categories')
+                      ? 'Browse ShopGoodwill'
+                      : listing.sourceUrl.includes('gsaauctions.gov/auctions/home')
+                        ? 'Browse GSA Auctions'
+                        : 'Source Listing'}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </div>
 
             {listing.imageUrls.length > 0 ? (
@@ -208,11 +219,10 @@ export function DealInspectorSheet({
                     key={url}
                     className="aspect-square overflow-hidden rounded-md border border-[#E4E4E7] bg-[#FFFFFF]"
                   >
-                    <img
+                    <SafeListingImage
                       src={url}
                       alt={`${listing.title} photo ${idx + 1}`}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
+                      variant="gallery"
                     />
                   </div>
                 ))}

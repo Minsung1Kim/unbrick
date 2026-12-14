@@ -189,5 +189,15 @@ describe('Phase 6 Demo Guards, Security Audit & Seed Integrity', () => {
 
     const predIds = sql.match(/'40000000-0000-4000-8000-0000000000\d{2}'::uuid/g) ?? [];
     expect(new Set(predIds).size).toBe(12);
+
+    // Ensure zero dead placeholder marketplace URLs exist in seed SQL or fixtures
+    expect(sql).not.toMatch(
+      /ebay\.com\/itm\/demo-|shopgoodwill\.com\/item\/demo-|gsaauctions\.gov\/demo-/i,
+    );
+    const fixturesRaw = fs.readFileSync(
+      path.join(REPO_ROOT, 'src', 'lib', 'pipeline', 'ebay-fixtures.ts'),
+      'utf-8',
+    );
+    expect(fixturesRaw).not.toMatch(/ebay\.com\/itm\/10000000/i);
   });
 });

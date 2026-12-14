@@ -19,7 +19,8 @@ export interface PipelineListingCandidate extends NormalizedEbaySummary {
 export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   {
     externalId: 'fixture-ebay-thinkpad-t14-g2',
-    sourceUrl: 'https://www.ebay.com/itm/100000000001',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=Lenovo+ThinkPad+T14+Gen+2&LH_ItemCondition=7000',
     category: 'laptop',
     title:
       'Lenovo ThinkPad T14 Gen 2 i5-1145G7 16GB RAM - Cracked 14" FHD Screen For Parts',
@@ -41,7 +42,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-strix-rtx3080-10gb',
-    sourceUrl: 'https://www.ebay.com/itm/100000000002',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=ASUS+ROG+Strix+RTX+3080+10GB&LH_ItemCondition=7000',
     category: 'pc_gpu',
     title:
       'ASUS ROG Strix RTX 3080 10GB GDDR6X - 2 Fans Dead, Clean POST & Display',
@@ -63,7 +65,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-mbp13-m1-mdm',
-    sourceUrl: 'https://www.ebay.com/itm/100000000003',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=MacBook+Pro+13+M1+2020&LH_ItemCondition=7000',
     category: 'laptop',
     title:
       'Apple MacBook Pro 13 M1 2020 8GB/256GB - Activation Lock / MDM Enrolled For Parts',
@@ -85,7 +88,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-evga-rtx3070-code43',
-    sourceUrl: 'https://www.ebay.com/itm/100000000004',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=EVGA+RTX+3070+FTW3&LH_ItemCondition=7000',
     category: 'pc_gpu',
     title:
       'EVGA GeForce RTX 3070 FTW3 Ultra 8GB - Error Code 43 Green Artifact Lines on Boot',
@@ -107,7 +111,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-ps5-disc-hdmi',
-    sourceUrl: 'https://www.ebay.com/itm/100000000005',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=Sony+PlayStation+5+Disc&LH_ItemCondition=7000',
     category: 'console',
     title:
       'Sony PlayStation 5 PS5 Disc Edition - HDMI Port Pins Ripped Off PCB, No Display',
@@ -129,7 +134,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-sony-a7iii-corroded',
-    sourceUrl: 'https://www.ebay.com/itm/100000000006',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=Sony+Alpha+a7+III&LH_ItemCondition=7000',
     category: 'camera',
     title:
       "Sony Alpha a7 III Mirrorless Body - Corroded Battery Door Contacts, Won't Turn On",
@@ -151,7 +157,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-denon-avr-s760h',
-    sourceUrl: 'https://www.ebay.com/itm/100000000007',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=Denon+AVR-S760H&LH_ItemCondition=7000',
     category: 'audio',
     title:
       'Denon AVR-S760H 7.2Ch 8K AV Receiver - No Power, Blown Main Fuse / Missing Remote',
@@ -173,7 +180,8 @@ export const EBAY_PENDING_FIXTURES: PipelineListingCandidate[] = [
   },
   {
     externalId: 'fixture-ebay-x1-carbon-g9-untested',
-    sourceUrl: 'https://www.ebay.com/itm/100000000008',
+    sourceUrl:
+      'https://www.ebay.com/sch/i.html?_nkw=Lenovo+ThinkPad+X1+Carbon+Gen+9&LH_ItemCondition=7000',
     category: 'laptop',
     title:
       'Lenovo ThinkPad X1 Carbon Gen 9 14" - Untested, No Charger Included, Clean Screen',

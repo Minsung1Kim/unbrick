@@ -329,6 +329,11 @@ async function generateStructuredGeminiJson<T>(params: {
   let lastError: unknown;
 
   for (const model of params.models) {
+    const resolvedThinkingLevel =
+      params.thinkingLevel ??
+      (model.includes('flash-lite')
+        ? ThinkingLevel.MINIMAL
+        : ThinkingLevel.LOW);
     try {
       response = await client.models.generateContent({
         model,
@@ -338,9 +343,9 @@ async function generateStructuredGeminiJson<T>(params: {
             params.timeoutMs ?? GEMINI_REQUEST_TIMEOUT_MS,
           ),
           systemInstruction: params.systemInstruction,
-          // Gemini 3.x uses thinkingLevel rather than legacy thinkingBudget: 0.
+          // Gemini 3.x flash-lite supports MINIMAL; full 3.x flash models require LOW+.
           thinkingConfig: {
-            thinkingLevel: params.thinkingLevel ?? ThinkingLevel.MINIMAL,
+            thinkingLevel: resolvedThinkingLevel,
           },
           responseMimeType: 'application/json',
           responseJsonSchema: params.responseJsonSchema,

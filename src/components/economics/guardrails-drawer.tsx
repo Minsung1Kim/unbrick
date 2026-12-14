@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { SlidersHorizontal, RotateCcw, X } from 'lucide-react';
 import {
@@ -196,8 +197,10 @@ export function GuardrailsDrawer({
         Guardrails
       </Button>
 
-      {open && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex justify-end">
           <div
             className="fixed inset-0 bg-zinc-950/25 backdrop-blur-[1px]"
             onClick={() => setOpen(false)}
@@ -739,8 +742,9 @@ export function GuardrailsDrawer({
               </div>
             </div>
           </aside>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
