@@ -165,7 +165,7 @@ export function DealInspectorSheet({
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-zinc-950/25 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -206,7 +206,7 @@ export function DealInspectorSheet({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-md p-1 text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink-primary dark:hover:bg-zinc-800"
+            className="shrink-0 rounded-md p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
             aria-label="Close deal inspector"
           >
             <X className="h-4 w-4" />
@@ -230,7 +230,7 @@ export function DealInspectorSheet({
                   href={listing.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline dark:text-blue-400"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-ink hover:underline"
                 >
                   {listing.sourceUrl.includes('/sch/i.html')
                     ? 'Search Similar on eBay'
@@ -261,7 +261,7 @@ export function DealInspectorSheet({
                       alt={`${listing.title} photo ${idx + 1}`}
                       variant="gallery"
                     />
-                    <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-zinc-950/65 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-slate-950/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100">
                       <Maximize2 className="h-3 w-3" />
                     </span>
                   </button>
@@ -406,9 +406,9 @@ export function DealInspectorSheet({
                         </span>
                       </div>
                       <div className="relative h-4 flex items-center">
-                        <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800" />
+                        <div className="h-2 w-full rounded-full bg-muted" />
                         <div
-                          className="absolute h-2 rounded-sm border-x border-blue-500/70 bg-blue-500/25 dark:border-blue-400/70 dark:bg-blue-400/25"
+                          className="absolute h-2 rounded-sm border-x border-accent/70 bg-accent-soft"
                           style={{
                             left: `${bandLeft}%`,
                             width: `${bandWidth}%`,
@@ -416,20 +416,20 @@ export function DealInspectorSheet({
                           title={`Comp P20–P80: ${formatMoney(p20)}–${formatMoney(p80)}`}
                         />
                         <div
-                          className="absolute h-3.5 w-0.5 bg-blue-600 dark:bg-blue-400"
+                          className="absolute h-3.5 w-0.5 bg-accent"
                           style={{ left: `${toPct(med)}%` }}
                           title={`Working Median: ${formatMoney(med)}`}
                         />
                         <div
-                          className="absolute h-3.5 w-0.5 bg-emerald-600 dark:bg-emerald-400"
+                          className="absolute h-3.5 w-0.5 bg-status-pass-fg"
                           style={{ left: `${toPct(valuation.maxSafeBid)}%` }}
                           title={`Max Safe Bid: ${formatMoney(valuation.maxSafeBid)}`}
                         />
                         <div
                           className={`absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-surface ${
                             askTotal <= valuation.maxSafeBid
-                              ? 'bg-zinc-900 dark:bg-zinc-100'
-                              : 'bg-amber-500'
+                              ? 'bg-ink-primary'
+                              : 'bg-status-verify-fg'
                           }`}
                           style={{ left: `${toPct(askTotal)}%` }}
                           title={`Ask + Ship: ${formatMoney(askTotal)}`}
@@ -437,15 +437,15 @@ export function DealInspectorSheet({
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ink-muted tabular-nums">
                         <span className="inline-flex items-center gap-1">
-                          <span className="h-2 w-2 rounded-full bg-zinc-900 dark:bg-zinc-100" />
+                          <span className="h-2 w-2 rounded-full bg-ink-primary" />
                           Ask {formatMoney(askTotal)}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="h-2.5 w-0.5 bg-emerald-600 dark:bg-emerald-400" />
+                          <span className="h-2.5 w-0.5 bg-status-pass-fg" />
                           Cap {formatMoney(valuation.maxSafeBid)}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="h-2 w-3 rounded-xs bg-blue-500/35" />
+                          <span className="h-2 w-3 rounded-xs bg-accent-soft border border-accent/50" />
                           P20–P80 {formatMoney(p20)}–{formatMoney(p80)}
                         </span>
                       </div>
@@ -583,7 +583,7 @@ export function DealInspectorSheet({
                                   <span className="flex items-center gap-1.5 text-ink-primary">
                                     <span>{item.label}</span>
                                     {isBinding && (
-                                      <span className="rounded bg-blue-100 px-1 py-0.2 font-mono text-[9px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                                      <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] font-semibold text-accent-ink">
                                         BINDING
                                       </span>
                                     )}
@@ -594,14 +594,14 @@ export function DealInspectorSheet({
                                       : 'Off'}
                                   </span>
                                 </div>
-                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                                   <div
                                     className={`h-full rounded-full ${
                                       !isFiniteCap
-                                        ? 'bg-zinc-400/40'
+                                        ? 'bg-ink-muted/25'
                                         : isBinding
-                                          ? 'bg-[#2563EB]'
-                                          : 'bg-zinc-400 dark:bg-zinc-600'
+                                          ? 'bg-accent'
+                                          : 'bg-ink-muted/45'
                                     }`}
                                     style={{ width: `${widthPct}%` }}
                                   />
@@ -663,7 +663,7 @@ export function DealInspectorSheet({
                         href={tool.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-primary transition-colors hover:border-[#2563EB] hover:text-[#2563EB] dark:hover:text-blue-400"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-primary transition-colors hover:border-accent hover:text-accent-ink"
                       >
                         <Wrench className="h-3 w-3 text-ink-muted" />
                         <span>{tool.text}</span>
@@ -681,7 +681,7 @@ export function DealInspectorSheet({
                   href={diagnosis.ifixitGuide.guideUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2563EB] hover:underline dark:text-blue-400"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink hover:underline"
                 >
                   Open full iFixit photo guide
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -706,7 +706,7 @@ export function DealInspectorSheet({
                   onClick={() =>
                     copyText(diagnosis.sellerQuestions.join('\n'), 'all')
                   }
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-border-hairline bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-border-hairline bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-muted"
                 >
                   {copiedIdx === 'all' ? (
                     <>
@@ -734,7 +734,7 @@ export function DealInspectorSheet({
                     <button
                       type="button"
                       onClick={() => copyText(question, idx)}
-                      className="shrink-0 cursor-pointer rounded p-1 text-ink-muted transition-colors hover:bg-zinc-200 hover:text-ink-primary dark:hover:bg-zinc-800"
+                      className="shrink-0 cursor-pointer rounded p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
                       aria-label={`Copy seller question ${idx + 1}`}
                     >
                       {copiedIdx === idx ? (
@@ -814,7 +814,7 @@ export function DealInspectorSheet({
       {/* Photo Zoom Lightbox Modal */}
       {lightboxIdx !== null && listing.imageUrls[lightboxIdx] && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/85 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
           onClick={() => setLightboxState(null)}
           role="dialog"
           aria-modal="true"
@@ -824,7 +824,7 @@ export function DealInspectorSheet({
             className="relative flex max-h-[90vh] max-w-3xl flex-col items-center gap-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex w-full items-center justify-between text-xs text-zinc-300">
+            <div className="flex w-full items-center justify-between text-xs text-slate-300">
               <span className="font-mono">
                 Photo {lightboxIdx + 1} of {Math.min(3, listing.imageUrls.length)}
               </span>
@@ -832,13 +832,13 @@ export function DealInspectorSheet({
                 type="button"
                 onClick={() => setLightboxState(null)}
                 aria-label="Close photo preview"
-                className="rounded-md bg-zinc-900/80 p-1.5 text-zinc-200 hover:bg-zinc-800"
+                className="rounded-md bg-slate-900/80 p-1.5 text-slate-200 hover:bg-slate-800"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="relative overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950">
+            <div className="relative overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
               <SafeListingImage
                 src={listing.imageUrls[lightboxIdx]}
                 alt={`${listing.title} enlarged photo ${lightboxIdx + 1}`}
@@ -859,7 +859,7 @@ export function DealInspectorSheet({
                     });
                   }}
                   aria-label="Previous photo"
-                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   Prev
@@ -874,7 +874,7 @@ export function DealInspectorSheet({
                     });
                   }}
                   aria-label="Next photo"
-                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
                 >
                   Next
                   <ChevronRight className="h-3.5 w-3.5" />

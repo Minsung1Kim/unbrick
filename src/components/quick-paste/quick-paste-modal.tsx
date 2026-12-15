@@ -181,7 +181,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
@@ -193,7 +193,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
       >
         <div className="flex items-center justify-between border-b border-border-hairline px-4 py-3">
           <div className="flex items-center gap-2">
-            <ClipboardPaste className="h-4 w-4 text-[#2563EB]" />
+            <ClipboardPaste className="h-4 w-4 text-accent-ink" />
             <div>
               <h2 className="text-sm font-semibold text-ink-primary">
                 Quick-Paste Local Deal
@@ -207,7 +207,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close modal"
-            className="rounded p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink-primary"
+            className="rounded p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
           >
             <X className="h-4 w-4" />
           </button>
@@ -218,7 +218,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
           className="flex-1 space-y-4 overflow-y-auto p-4"
         >
           {isDemoMode && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <div className="rounded-md border border-status-verify-fg/25 bg-status-verify-bg px-3 py-2 text-xs text-status-verify-fg">
               Recruiter Demo Mode is read-only. You can test local screenshot
               compression here; persistence requires an operator sign-in.
             </div>
@@ -233,7 +233,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
               onChange={(e) => setPastedText(e.target.value)}
               rows={5}
               placeholder="Paste raw FB Marketplace, OfferUp, or GovDeals title, price, location, and description..."
-              className="w-full rounded-md border border-border-hairline bg-canvas p-2.5 text-xs text-ink-primary outline-none focus:border-zinc-400"
+              className="w-full rounded-md border border-border-hairline bg-canvas p-2.5 text-xs text-ink-primary outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
           </div>
 
@@ -261,7 +261,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
                 onChange={(e) =>
                   setChannelOverride(e.target.value as ExitChannel)
                 }
-                className="h-9 w-full rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary outline-none focus:border-zinc-400"
+                className="h-9 w-full rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20"
               >
                 {EXIT_CHANNEL_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -277,7 +277,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
               <label className="text-xs font-medium text-ink-primary">
                 Screenshots ({images.length}/4)
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-zinc-100">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-border-hairline bg-muted px-2.5 py-1 text-[11px] font-medium text-ink-primary transition-colors hover:bg-muted-hover">
                 <ImagePlus className="h-3.5 w-3.5" />
                 {compressing ? 'Compressing...' : 'Add Screenshots'}
                 <input
@@ -382,8 +382,8 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
                     <div
                       className={
                         result.deal.valuation.expectedProfitEv >= 0
-                          ? 'font-semibold text-emerald-700'
-                          : 'font-semibold text-rose-700'
+                          ? 'font-semibold text-status-pass-fg'
+                          : 'font-semibold text-status-reject-fg'
                       }
                     >
                       ${result.deal.valuation.expectedProfitEv.toFixed(2)}
@@ -409,7 +409,7 @@ export function QuickPasteModal({ isDemoMode }: { isDemoMode: boolean }) {
                   href={result.deal.ifixitGuide.guideUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-ink hover:underline"
                 >
                   iFixit: {result.deal.ifixitGuide.title}
                   <ExternalLink className="h-3 w-3" />

@@ -175,8 +175,8 @@ export function WatchlistCrudTable({
           <div
             className={`rounded-md border px-3 py-2 text-xs ${
               feedback.kind === 'ok'
-                ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
-                : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
+                ? 'border-status-pass-fg/25 bg-status-pass-bg text-status-pass-fg'
+                : 'border-status-reject-fg/25 bg-status-reject-bg text-status-reject-fg'
             }`}
           >
             {feedback.text}

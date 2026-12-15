@@ -28,13 +28,13 @@ export default async function LoginPage({
         <section className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:col-span-5 lg:border-r lg:border-border-hairline lg:py-10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border-hairline bg-surface font-mono text-xs font-bold tracking-tight text-ink-primary shadow-2xs">
-                U
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent font-mono text-xs font-bold tracking-tight text-accent-foreground shadow-2xs">
+                UB
               </div>
               <span className="text-sm font-semibold tracking-tight text-ink-primary">
                 Unbrick
               </span>
-              <span className="rounded-full border border-border-hairline bg-surface px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+              <span className="rounded-full border border-border-hairline bg-muted px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
                 v1.0
               </span>
             </div>
@@ -61,10 +61,10 @@ export default async function LoginPage({
         </section>
 
         {/* Right Column: Architectural Preview (Desktop) */}
-        <section className="hidden flex-col justify-center bg-zinc-50/70 px-10 py-12 dark:bg-zinc-950/60 lg:col-span-7 lg:flex">
+        <section className="hidden flex-col justify-center bg-rail/70 px-10 py-12 lg:col-span-7 lg:flex">
           <div className="mx-auto w-full max-w-xl space-y-6">
             <div className="space-y-2">
-              <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
+              <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-accent-ink uppercase">
                 Hardware Salvage Underwriting
               </p>
               <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
@@ -83,7 +83,7 @@ export default async function LoginPage({
                 <span className="font-mono text-[11px] font-medium tracking-wide text-ink-muted uppercase">
                   3-Stage Inference Funnel
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 rounded-full bg-status-pass-bg px-2 py-0.5 font-mono text-[10px] font-medium text-status-pass-fg">
                   Zero-Waste Gate
                 </span>
               </div>
@@ -132,7 +132,7 @@ export default async function LoginPage({
               <div className="flex items-start justify-between gap-3 border-b border-border-hairline pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                    <span className="rounded bg-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-foreground">
                       BUY CANDIDATE
                     </span>
                     <span className="font-mono text-[11px] text-ink-muted">
@@ -150,7 +150,7 @@ export default async function LoginPage({
                   <p className="font-mono text-[10px] tracking-wide text-ink-muted uppercase">
                     Expected +EV
                   </p>
-                  <p className="font-mono text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  <p className="font-mono text-xl font-bold tabular-nums text-status-pass-fg">
                     +$97.04
                   </p>
                 </div>
@@ -193,7 +193,7 @@ export default async function LoginPage({
 
               <div className="mt-4 flex items-center justify-between rounded-lg border border-border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-status-pass-fg" />
                   Salvage floor $89.92 covers $82.00 acquisition
                 </span>
                 <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-primary">

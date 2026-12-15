@@ -91,8 +91,8 @@ export function ManualCompCsvImporter({
         <div
           className={`rounded-md border px-3 py-2 text-xs font-mono ${
             resultMsg.kind === 'ok'
-              ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
-              : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
+              ? 'border-status-pass-fg/25 bg-status-pass-bg text-status-pass-fg'
+              : 'border-status-reject-fg/25 bg-status-reject-bg text-status-reject-fg'
           }`}
         >
           {resultMsg.text}
@@ -174,7 +174,7 @@ export function ManualCompCsvImporter({
             onChange={(e) => setRawCsv(e.target.value)}
             disabled={isDemoMode || isPending}
             required
-            className="w-full rounded-md border border-border-hairline bg-surface p-2.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] disabled:opacity-50"
+            className="w-full rounded-md border border-border-hairline bg-surface p-2.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
           />
         </div>
 

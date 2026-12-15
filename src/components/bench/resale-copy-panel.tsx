@@ -157,7 +157,7 @@ export function ResaleCopyPanel({
               onClick={() => void copyText('title', copyData.listing_title)}
             >
               {copiedField === 'title' ? (
-                <Check className="mr-1 h-3 w-3 text-emerald-600" />
+                <Check className="mr-1 h-3 w-3 text-status-pass-fg" />
               ) : (
                 <Copy className="mr-1 h-3 w-3" />
               )}
@@ -173,11 +173,11 @@ export function ResaleCopyPanel({
               <button
                 type="button"
                 onClick={() => void copyText('body', copyData.body_markdown)}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-accent-ink hover:underline"
               >
                 {copiedField === 'body' ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-600" /> Copied
+                    <Check className="h-3 w-3 text-status-pass-fg" /> Copied
                   </>
                 ) : (
                   <>

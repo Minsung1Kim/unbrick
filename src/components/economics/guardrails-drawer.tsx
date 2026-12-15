@@ -202,7 +202,7 @@ export function GuardrailsDrawer({
         createPortal(
           <div className="fixed inset-0 z-50 flex justify-end">
           <div
-            className="fixed inset-0 bg-zinc-950/25 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
@@ -229,7 +229,7 @@ export function GuardrailsDrawer({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink-primary"
+                className="rounded-md p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
                 aria-label="Close guardrails drawer"
               >
                 <X className="h-4 w-4" />
@@ -239,7 +239,7 @@ export function GuardrailsDrawer({
             {/* Body */}
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
               {isDemoMode && (
-                <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+                <div className="rounded-md border border-status-verify-fg/25 bg-status-verify-bg px-3 py-2 text-xs text-status-verify-fg">
                   Recruiter Demo Mode: changes preview locally and are not
                   persisted.
                 </div>
@@ -269,10 +269,10 @@ export function GuardrailsDrawer({
                         key={key}
                         type="button"
                         onClick={() => setBenchmark(key)}
-                        className={`rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                        className={`rounded px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer ${
                           active
-                            ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950'
-                            : 'text-ink-muted hover:text-ink-primary'
+                            ? 'bg-accent text-accent-foreground shadow-2xs'
+                            : 'text-ink-muted hover:bg-muted hover:text-ink-primary'
                         }`}
                       >
                         {BENCHMARK_DEALS[key].label}
@@ -289,8 +289,8 @@ export function GuardrailsDrawer({
                     <div
                       className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
                         preview.expectedProfitEv >= draft.minExpectedProfitEv
-                          ? 'text-[#059669]'
-                          : 'text-[#DC2626]'
+                          ? 'text-status-pass-fg'
+                          : 'text-status-reject-fg'
                       }`}
                     >
                       {formatSignedCurrency(preview.expectedProfitEv)}
@@ -304,7 +304,7 @@ export function GuardrailsDrawer({
                       className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
                         preview.effectiveHourlyEv >= draft.minHourlyRateTarget
                           ? 'text-ink-primary'
-                          : 'text-[#DC2626]'
+                          : 'text-status-reject-fg'
                       }`}
                     >
                       {formatCurrency(preview.effectiveHourlyEv)}/h
@@ -354,7 +354,7 @@ export function GuardrailsDrawer({
                       {preview.failedGuardrails.map((flag) => (
                         <span
                           key={flag}
-                          className="rounded bg-[#FEF2F2] px-1.5 py-0.5 font-mono text-[10px] text-[#DC2626]"
+                          className="rounded bg-status-reject-bg px-1.5 py-0.5 font-mono text-[10px] text-status-reject-fg"
                         >
                           {GUARDRAIL_LABELS[flag] ?? flag}
                         </span>
@@ -407,7 +407,7 @@ export function GuardrailsDrawer({
                       updateField('maxBuyInBudget', Number(e.target.value))
                     }
                     aria-label="Max buy-in budget slider"
-                    className="w-full accent-[#18181B]"
+                    className="w-full accent-accent"
                   />
                 </div>
 
@@ -454,7 +454,7 @@ export function GuardrailsDrawer({
                       )
                     }
                     aria-label="Max total cost ratio slider"
-                    className="w-full accent-[#18181B]"
+                    className="w-full accent-accent"
                   />
                 </div>
 
@@ -536,8 +536,8 @@ export function GuardrailsDrawer({
                     }
                     className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                       draft.enforceSalvageFloor
-                        ? 'border-[#18181B] bg-[#18181B]'
-                        : 'border-border-hairline bg-zinc-200 dark:bg-zinc-700'
+                        ? 'border-accent bg-accent'
+                        : 'border-border-hairline bg-muted'
                     }`}
                   >
                     <span
@@ -574,7 +574,7 @@ export function GuardrailsDrawer({
                           e.target.value as ExitChannel,
                         )
                       }
-                      className="flex h-8 w-full rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                      className="flex h-8 w-full rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       {EXIT_CHANNEL_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -699,12 +699,12 @@ export function GuardrailsDrawer({
             {/* Footer */}
             <div className="border-t border-border-hairline bg-canvas px-5 py-3.5 space-y-2.5">
               {errorMessage && (
-                <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs text-[#DC2626]">
+                <div className="rounded-md border border-status-reject-fg/25 bg-status-reject-bg px-3 py-1.5 text-xs text-status-reject-fg">
                   {errorMessage}
                 </div>
               )}
               {saveMessage && (
-                <div className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-xs text-[#059669]">
+                <div className="rounded-md border border-status-pass-fg/25 bg-status-pass-bg px-3 py-1.5 text-xs text-status-pass-fg">
                   {saveMessage}
                 </div>
               )}

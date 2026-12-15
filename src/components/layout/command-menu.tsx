@@ -169,7 +169,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded-md border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-muted transition-colors hover:border-zinc-300 hover:text-ink-primary dark:hover:border-zinc-700"
+        className="flex cursor-pointer items-center gap-2 rounded-md border border-border-hairline bg-muted px-2.5 py-1 text-xs text-ink-muted transition-all duration-150 hover:bg-muted-hover hover:text-ink-primary"
       >
         <Search className="h-3.5 w-3.5" />
         <span className="hidden xl:inline">Search deals or jump</span>
@@ -187,7 +187,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/45 px-4 pt-20 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 px-4 pt-20 backdrop-blur-[2px]"
             onClick={closeAndReset}
             role="dialog"
             aria-modal="true"
@@ -214,7 +214,7 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
                   type="button"
                   onClick={closeAndReset}
                   aria-label="Close command menu"
-                  className="rounded p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink-primary dark:hover:bg-zinc-800"
+                  className="rounded p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -246,13 +246,19 @@ export function CommandMenu({ isDemoMode }: { isDemoMode: boolean }) {
                               type="button"
                               onMouseEnter={() => setActiveIndex(flatIndex)}
                               onClick={() => runAction(item)}
-                              className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                              className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
                                 isActive
-                                  ? 'bg-zinc-100 dark:bg-zinc-800/80'
-                                  : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
+                                  ? 'bg-accent-soft text-ink-primary'
+                                  : 'hover:bg-muted'
                               }`}
                             >
-                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border-hairline bg-canvas text-ink-primary">
+                              <div
+                                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
+                                  isActive
+                                    ? 'border-accent/30 bg-surface text-accent-ink'
+                                    : 'border-border-hairline bg-canvas text-ink-primary'
+                                }`}
+                              >
                                 <Icon className="h-3.5 w-3.5" />
                               </div>
                               <div className="min-w-0 flex-1">

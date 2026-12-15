@@ -230,10 +230,10 @@ export function BenchOverviewClient({
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
                 filter === key
-                  ? 'bg-ink-primary text-surface'
-                  : 'text-ink-muted hover:text-ink-primary'
+                  ? 'bg-accent text-accent-foreground shadow-2xs'
+                  : 'text-ink-muted hover:bg-muted hover:text-ink-primary'
               }`}
             >
               {label}
@@ -292,7 +292,7 @@ export function BenchOverviewClient({
           </p>
           <Link
             href="/deals"
-            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-3 text-xs font-medium text-ink-primary hover:bg-zinc-100"
+            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-3 text-xs font-medium text-ink-primary transition-colors hover:bg-muted"
           >
             Go to Deal Feed
             <ArrowRight className="h-3.5 w-3.5" />
@@ -411,7 +411,7 @@ export function BenchOverviewClient({
                     )}
                     <Link
                       href={`/bench/${repair.id}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-md bg-ink-primary px-3 text-xs font-medium text-surface hover:bg-zinc-800"
+                      className="inline-flex h-8 items-center gap-1 rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground shadow-2xs transition-all duration-150 hover:bg-accent-hover active:scale-[0.985]"
                     >
                       Workbench
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -426,7 +426,7 @@ export function BenchOverviewClient({
 
       {copyTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
           onClick={() => setCopyTarget(null)}
         >
           <div
@@ -441,7 +441,7 @@ export function BenchOverviewClient({
               <button
                 type="button"
                 onClick={() => setCopyTarget(null)}
-                className="rounded p-1 text-ink-muted hover:bg-zinc-100"
+                className="rounded p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -466,7 +466,7 @@ export function BenchOverviewClient({
 
       {closingTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/40 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px] sm:items-center sm:p-4"
           onClick={() => setClosingTarget(null)}
         >
           <div
@@ -485,7 +485,7 @@ export function BenchOverviewClient({
               <button
                 type="button"
                 onClick={() => setClosingTarget(null)}
-                className="rounded p-1 text-ink-muted hover:bg-zinc-100"
+                className="rounded p-1 text-ink-muted transition-colors hover:bg-muted hover:text-ink-primary"
               >
                 <X className="h-4 w-4" />
               </button>

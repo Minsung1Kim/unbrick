@@ -257,9 +257,9 @@ export function RepairWorkbenchClient({
           </div>
         </div>
 
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full bg-[#2563EB] transition-all"
+            className="h-full bg-accent transition-all"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -300,7 +300,7 @@ export function RepairWorkbenchClient({
                     href={repair.ifixitGuide.guideUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-blue-400"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-accent-ink hover:underline"
                   >
                     Open full iFixit photo guide
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -315,7 +315,7 @@ export function RepairWorkbenchClient({
                         href={tool.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-primary hover:border-zinc-300 dark:hover:border-zinc-700"
+                        className="inline-flex items-center gap-1 rounded border border-border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-primary transition-colors hover:border-accent hover:text-accent-ink"
                       >
                         {tool.text}
                         <ExternalLink className="h-3 w-3 text-ink-muted" />
@@ -359,7 +359,7 @@ export function RepairWorkbenchClient({
                   checked={checked}
                   disabled={isDemoMode}
                   onChange={() => void handleToggleStep(step.stepid)}
-                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-border-hairline accent-[#2563EB]"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-border-hairline accent-accent"
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-2">
@@ -494,7 +494,7 @@ export function RepairWorkbenchClient({
                         <ul className="space-y-1.5 text-ink-primary">
                           {entry.structured.next_action_steps.map((act, idx) => (
                             <li key={idx} className="flex items-start gap-1.5">
-                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB] dark:text-blue-400" />
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
                               <span>{act}</span>
                             </li>
                           ))}
@@ -559,8 +559,8 @@ export function RepairWorkbenchClient({
           )}
 
           <div className="flex items-center gap-2">
-            <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-hairline bg-canvas px-3 text-xs font-medium text-ink-primary hover:bg-zinc-100 dark:hover:bg-zinc-800">
-              <Camera className="h-4 w-4 text-[#2563EB]" />
+            <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-hairline bg-muted px-3 text-xs font-medium text-ink-primary transition-colors hover:bg-muted-hover">
+              <Camera className="h-4 w-4 text-accent-ink" />
               <span className="hidden sm:inline">
                 {compressingPhoto ? 'Compressing...' : 'Snap Bench Photo'}
               </span>

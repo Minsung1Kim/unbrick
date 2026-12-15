@@ -225,7 +225,7 @@ export function AnalyticsDashboardClient({
                         </span>
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className={`h-full rounded-full ${
                           row.netProfit >= 0
@@ -262,7 +262,7 @@ export function AnalyticsDashboardClient({
               {
                 label: 'Stage 1 Rejected (DistilBERT ONNX)',
                 count: funnel.stage1Rejected,
-                color: 'bg-zinc-400',
+                color: 'bg-ink-muted/60',
               },
               {
                 label: 'Stage 2 Rejected (Gemini / Budget)',
@@ -282,7 +282,7 @@ export function AnalyticsDashboardClient({
               {
                 label: 'Purchased → Repair Bench',
                 count: funnel.purchased,
-                color: 'bg-[#2563EB]',
+                color: 'bg-accent',
               },
             ].map((item) => {
               const pct =
@@ -297,7 +297,7 @@ export function AnalyticsDashboardClient({
                       {item.count} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className={`h-full rounded-full ${item.color}`}
                       style={{ width: `${Math.max(item.count > 0 ? 3 : 0, pct)}%` }}
@@ -402,7 +402,8 @@ export function AnalyticsDashboardClient({
                   y1="170"
                   x2="300"
                   y2="16"
-                  stroke="#A1A1AA"
+                  stroke="currentColor"
+                  className="text-ink-muted/45"
                   strokeDasharray="4 4"
                   strokeWidth="1"
                 />
@@ -413,8 +414,8 @@ export function AnalyticsDashboardClient({
                       y1="16"
                       x2={36 + (hoveredPoint.predicted / scatterMax) * 264}
                       y2="170"
-                      stroke="#2563EB"
-                      strokeOpacity="0.35"
+                      stroke="var(--accent)"
+                      strokeOpacity="0.4"
                       strokeDasharray="2 2"
                     />
                     <line
@@ -422,8 +423,8 @@ export function AnalyticsDashboardClient({
                       y1={170 - (hoveredPoint.actual / scatterMax) * 154}
                       x2="300"
                       y2={170 - (hoveredPoint.actual / scatterMax) * 154}
-                      stroke="#2563EB"
-                      strokeOpacity="0.35"
+                      stroke="var(--accent)"
+                      strokeOpacity="0.4"
                       strokeDasharray="2 2"
                     />
                   </>
@@ -438,10 +439,10 @@ export function AnalyticsDashboardClient({
                       cx={cx}
                       cy={cy}
                       r={isActive ? '6.5' : '4.5'}
-                      fill={isActive ? '#1D4ED8' : '#2563EB'}
-                      fillOpacity={isActive ? '1' : '0.85'}
-                      stroke={isActive ? '#FFFFFF' : 'none'}
-                      strokeWidth={isActive ? '1.5' : '0'}
+                      fill={isActive ? 'var(--accent-hover)' : 'var(--accent)'}
+                      fillOpacity={isActive ? '1' : '0.88'}
+                      stroke={isActive ? 'var(--bg-surface)' : 'none'}
+                      strokeWidth={isActive ? '2' : '0'}
                       className="cursor-pointer transition-all"
                       onMouseEnter={() => setHoveredPoint(pt)}
                       onFocus={() => setHoveredPoint(pt)}

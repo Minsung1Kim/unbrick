@@ -54,12 +54,14 @@ export default async function AppLayout({
   return (
     <GuardrailsProvider initialSettings={initialSettings}>
       <div className="flex min-h-screen bg-canvas text-ink-primary">
-        <aside className="hidden w-[224px] shrink-0 flex-col border-r border-border-hairline bg-surface lg:flex">
+        <aside className="hidden w-[224px] shrink-0 flex-col border-r border-border-hairline bg-rail lg:flex">
           <div className="flex h-12 items-center gap-2 border-b border-border-hairline px-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded border border-border-hairline bg-canvas font-mono text-[11px] font-semibold">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-accent font-mono text-[11px] font-bold text-accent-foreground shadow-2xs">
               UB
             </div>
-            <span className="text-sm font-semibold tracking-tight">Unbrick</span>
+            <span className="text-sm font-semibold tracking-tight text-ink-primary">
+              Unbrick
+            </span>
             <span className="ml-auto font-mono text-[10px] text-ink-muted">
               v0.1
             </span>
@@ -90,8 +92,11 @@ export default async function AppLayout({
           <PwaRegistrar />
           <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 border-b border-border-hairline bg-surface px-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <span className="text-xs font-semibold text-ink-primary lg:hidden">
-                Unbrick
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-primary lg:hidden">
+                <span className="flex h-5 w-5 items-center justify-center rounded bg-accent font-mono text-[10px] font-bold text-accent-foreground">
+                  UB
+                </span>
+                <span>Unbrick</span>
               </span>
               <AppHeaderNav />
               <CommandMenu isDemoMode={isDemoMode} />

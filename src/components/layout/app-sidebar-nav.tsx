@@ -50,10 +50,10 @@ export function AppHeaderNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all duration-150 ${
               isActive
-                ? 'bg-zinc-100 text-ink-primary dark:bg-zinc-800'
-                : 'text-ink-muted hover:bg-zinc-100/70 hover:text-ink-primary dark:hover:bg-zinc-900/60'
+                ? 'bg-accent-soft text-accent-ink'
+                : 'text-ink-muted hover:bg-muted hover:text-ink-primary'
             }`}
           >
             {item.shortLabel}
@@ -91,14 +91,14 @@ export function AppSidebarNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
+            className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-all duration-150 ${
               isActive
-                ? 'bg-zinc-100 font-medium text-ink-primary dark:bg-zinc-900'
-                : 'text-ink-muted hover:bg-zinc-100/70 hover:text-ink-primary dark:hover:bg-zinc-900/60'
+                ? 'bg-accent-soft font-medium text-accent-ink'
+                : 'text-ink-muted hover:bg-muted hover:text-ink-primary'
             }`}
           >
             <Icon
-              className={`h-4 w-4 ${isActive ? 'text-[#2563EB]' : 'text-ink-muted'}`}
+              className={`h-4 w-4 ${isActive ? 'text-accent-ink' : 'text-ink-muted'}`}
             />
             <span>{item.label}</span>
           </Link>

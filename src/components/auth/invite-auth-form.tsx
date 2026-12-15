@@ -98,7 +98,7 @@ export function InviteAuthForm({
       </div>
 
       <Card className="p-5 space-y-4">
-        <div className="grid grid-cols-2 gap-1 rounded-md border border-border-hairline bg-canvas p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-md border border-border-hairline bg-muted p-1">
           <button
             type="button"
             onClick={() => {
@@ -106,9 +106,9 @@ export function InviteAuthForm({
               setError(null);
               setMessage(null);
             }}
-            className={`flex items-center justify-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-all duration-150 ${
               mode === 'magic_link'
-                ? 'bg-surface text-ink-primary border border-border-hairline'
+                ? 'border border-border-hairline bg-surface text-ink-primary shadow-2xs'
                 : 'text-ink-muted hover:text-ink-primary'
             }`}
           >
@@ -122,9 +122,9 @@ export function InviteAuthForm({
               setError(null);
               setMessage(null);
             }}
-            className={`flex items-center justify-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-all duration-150 ${
               mode === 'password'
-                ? 'bg-surface text-ink-primary border border-border-hairline'
+                ? 'border border-border-hairline bg-surface text-ink-primary shadow-2xs'
                 : 'text-ink-muted hover:text-ink-primary'
             }`}
           >
@@ -173,13 +173,13 @@ export function InviteAuthForm({
           )}
 
           {error && (
-            <div className="rounded-md border border-red-200 bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]">
+            <div className="rounded-md border border-status-reject-fg/25 bg-status-reject-bg px-3 py-2 text-xs text-status-reject-fg">
               {error}
             </div>
           )}
 
           {message && (
-            <div className="rounded-md border border-emerald-200 bg-[#ECFDF5] px-3 py-2 text-xs text-[#059669]">
+            <div className="rounded-md border border-status-pass-fg/25 bg-status-pass-bg px-3 py-2 text-xs text-status-pass-fg">
               {message}
             </div>
           )}
@@ -204,7 +204,7 @@ export function InviteAuthForm({
         <form action="/auth/demo" method="POST">
           <Button type="submit" variant="outline" className="w-full justify-between">
             <span className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#2563EB]" />
+              <ShieldCheck className="h-4 w-4 text-accent-ink" />
               Enter Recruiter Demo Mode
             </span>
             <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />

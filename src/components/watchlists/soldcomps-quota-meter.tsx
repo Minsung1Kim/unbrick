@@ -67,7 +67,7 @@ export function SoldCompsQuotaMeter({
           </span>
         </div>
 
-        <div className="relative h-2 w-full overflow-hidden rounded-full border border-border-hairline bg-zinc-100 dark:bg-zinc-800">
+        <div className="relative h-2 w-full overflow-hidden rounded-full border border-border-hairline bg-muted">
           <div
             className={`h-full transition-all ${
               isCircuitBreaker

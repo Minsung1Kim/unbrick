@@ -477,10 +477,10 @@ export function DealsFeedClient({
                 key={pill.key}
                 type="button"
                 onClick={() => setFilter(pill.key)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
                   active
-                    ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'border-border-hairline bg-surface text-ink-muted hover:text-ink-primary'
+                    ? 'border-accent bg-accent text-accent-foreground shadow-2xs'
+                    : 'border-border-hairline bg-surface text-ink-muted hover:bg-muted hover:text-ink-primary'
                 }`}
               >
                 <span>{pill.label}</span>
@@ -531,7 +531,7 @@ export function DealsFeedClient({
               id="deals-sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="h-8 rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+              className="h-8 rounded-md border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <option value="ev_desc">Highest +EV</option>
               <option value="hourly_desc">Highest $/hr</option>
@@ -577,8 +577,8 @@ export function DealsFeedClient({
                     onClick={() => setSelectedId(row.listing.id)}
                     className={`flex w-full items-start gap-3 p-3.5 text-left transition-colors ${
                       isSelected
-                        ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563EB] dark:bg-blue-950/30'
-                        : 'bg-surface hover:bg-canvas'
+                        ? 'bg-accent-soft shadow-[inset_3px_0_0_var(--accent)]'
+                        : 'bg-surface hover:bg-muted/60'
                     }`}
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border-hairline bg-canvas">
@@ -683,8 +683,8 @@ export function DealsFeedClient({
                         onClick={() => setSelectedId(row.listing.id)}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563EB] dark:bg-blue-950/30'
-                            : 'bg-surface hover:bg-canvas'
+                            ? 'bg-accent-soft shadow-[inset_3px_0_0_var(--accent)]'
+                            : 'bg-surface hover:bg-muted/60'
                         }`}
                       >
                         <td className="min-w-0 px-3.5 py-2.5">
@@ -769,7 +769,7 @@ export function DealsFeedClient({
                                   %
                                 </span>
                               </div>
-                              <div className="h-1 w-14 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                              <div className="h-1 w-14 overflow-hidden rounded-full bg-muted">
                                 <div
                                   className={`h-full rounded-full ${
                                     costRatio !== undefined &&

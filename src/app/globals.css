@@ -2,13 +2,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --canvas: #fafafa;
-  --surface: #ffffff;
-  --border-hairline: #e4e4e7;
-  --ink-primary: #09090b;
-  --ink-muted: #71717a;
-  --accent-primary: #18181b;
-  --accent-focus: #2563eb;
+  --bg-rail: #eef1f6;
+  --bg-canvas: #f6f7fa;
+  --bg-surface: #ffffff;
+  --bg-muted: #f0f2f7;
+  --bg-muted-hover: #e8ecf4;
+  --border-hairline: #dce1eb;
+  --ink-primary: #0f172a;
+  --ink-muted: #5a657a;
+  --accent: #3b5bdb;
+  --accent-hover: #364fc7;
+  --accent-foreground: #ffffff;
+  --accent-soft: #edf2ff;
+  --accent-ink: #3b5bdb;
   --status-pass-fg: #059669;
   --status-pass-bg: #ecfdf5;
   --status-verify-fg: #d97706;
@@ -18,29 +24,53 @@
 }
 
 .dark {
-  --canvas: #09090b;
-  --surface: #111113;
-  --border-hairline: #27272a;
-  --ink-primary: #fafafa;
-  --ink-muted: #a1a1aa;
-  --accent-primary: #fafafa;
-  --accent-focus: #3b82f6;
+  --bg-rail: #090c12;
+  --bg-canvas: #0d1119;
+  --bg-surface: #141925;
+  --bg-muted: #1b2232;
+  --bg-muted-hover: #232c40;
+  --border-hairline: #252e42;
+  --ink-primary: #f1f5f9;
+  --ink-muted: #94a3b8;
+  --accent: #5c7cfa;
+  --accent-hover: #748ffc;
+  --accent-foreground: #090c12;
+  --accent-soft: rgba(92, 124, 250, 0.14);
+  --accent-ink: #748ffc;
+  --status-pass-fg: #34d399;
+  --status-pass-bg: rgba(16, 185, 129, 0.14);
+  --status-verify-fg: #fbbf24;
+  --status-verify-bg: rgba(245, 158, 11, 0.14);
+  --status-reject-fg: #f87171;
+  --status-reject-bg: rgba(239, 68, 68, 0.14);
 }
 
 @theme inline {
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
+  --color-rail: var(--bg-rail);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-muted: var(--bg-muted);
+  --color-muted-hover: var(--bg-muted-hover);
   --color-border-hairline: var(--border-hairline);
   --color-ink-primary: var(--ink-primary);
   --color-ink-muted: var(--ink-muted);
-  --color-accent-primary: var(--accent-primary);
-  --color-accent-focus: var(--accent-focus);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-status-pass-fg: var(--status-pass-fg);
+  --color-status-pass-bg: var(--status-pass-bg);
+  --color-status-verify-fg: var(--status-verify-fg);
+  --color-status-verify-bg: var(--status-verify-bg);
+  --color-status-reject-fg: var(--status-reject-fg);
+  --color-status-reject-bg: var(--status-reject-bg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
-  background-color: var(--canvas);
+  background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }

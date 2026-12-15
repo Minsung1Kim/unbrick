@@ -20,7 +20,7 @@ export function MobileBottomNav() {
         href="/deals"
         className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
           pathname === '/deals' || pathname.startsWith('/deals/')
-            ? 'text-[#2563EB]'
+            ? 'text-accent-ink'
             : 'text-ink-muted'
         }`}
       >
@@ -31,7 +31,7 @@ export function MobileBottomNav() {
       <button
         type="button"
         onClick={openQuickPaste}
-        className="flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-muted transition-colors active:text-[#2563EB]"
+        className="flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-muted transition-colors active:text-accent-ink"
       >
         <ClipboardPaste className="h-4 w-4" />
         <span>Paste</span>
@@ -41,7 +41,7 @@ export function MobileBottomNav() {
         href="/bench"
         className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
           pathname === '/bench' || pathname.startsWith('/bench/')
-            ? 'text-[#2563EB]'
+            ? 'text-accent-ink'
             : 'text-ink-muted'
         }`}
       >
@@ -53,7 +53,7 @@ export function MobileBottomNav() {
         href="/analytics"
         className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
           pathname === '/analytics' || pathname.startsWith('/analytics/')
-            ? 'text-[#2563EB]'
+            ? 'text-accent-ink'
             : 'text-ink-muted'
         }`}
       >
