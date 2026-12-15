@@ -96,7 +96,7 @@ export default async function AppLayout({
                 <span className="flex h-5 w-5 items-center justify-center rounded bg-accent font-mono text-[10px] font-bold text-accent-foreground">
                   UB
                 </span>
-                <span>Unbrick</span>
+                <span className="hidden sm:inline">Unbrick</span>
               </span>
               <AppHeaderNav />
               <CommandMenu isDemoMode={isDemoMode} />

@@ -135,8 +135,8 @@ export default async function LoginPage({
                     <span className="rounded bg-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-foreground">
                       BUY CANDIDATE
                     </span>
-                    <span className="font-mono text-[11px] text-ink-muted">
-                      laptop · tier_1_modular
+                    <span className="text-[11px] font-medium text-ink-muted">
+                      Laptop · Tier 1 Modular
                     </span>
                   </div>
                   <h2 className="mt-1.5 text-base font-semibold text-ink-primary">

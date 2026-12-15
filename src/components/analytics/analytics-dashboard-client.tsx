@@ -319,7 +319,9 @@ export function AnalyticsDashboardClient({
                 Live Closed-Loop Calibration
               </h2>
               <p className="text-[11px] text-ink-muted">
-                Resolved `model_predictions` vs actual bench outcomes
+                Resolved{' '}
+                <code className="font-mono text-[10px]">model_predictions</code>{' '}
+                vs actual bench outcomes
               </p>
             </div>
             <div className="flex gap-2 font-mono text-[11px] tabular-nums">
@@ -482,7 +484,7 @@ export function AnalyticsDashboardClient({
         <Card className="space-y-4 p-4">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-primary">
-              Model Benchmark Reports (`ml/reports`)
+              Model Benchmark Reports (ml/reports)
             </h2>
             <p className="text-[11px] text-ink-muted">
               Held-out validation metrics from exported Stage 1 &amp; Stage 3
