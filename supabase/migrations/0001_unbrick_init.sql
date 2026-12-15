@@ -478,7 +478,7 @@ values (
 )
 on conflict (user_id) do nothing;
 
--- Seed placeholder allowlist email (replace with your operator email in Supabase)
-insert into public.invite_allowlist (email, invite_code, max_uses)
-values ('operator@example.com', null, 1)
-on conflict (email) do nothing;
+-- To grant operator access when self-hosting, insert your email or an invite code:
+-- insert into public.invite_allowlist (email, invite_code, max_uses)
+-- values ('you@example.com', null, 1)
+-- on conflict (email) do nothing;

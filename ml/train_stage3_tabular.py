@@ -26,6 +26,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+
+def _portable_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 from ml.features import (  # noqa: E402
     DEFAULT_CATEGORY_VOCABULARIES,
     STAGE3_FEATURE_COLUMNS,
@@ -299,11 +307,11 @@ def train_stage3_models(
             ),
         },
         "artifacts": {
-            "fix_prob_xgb": str(xgb_model_path),
-            "platt_calibrator": str(calibrator_path),
-            "exit_ratio_p20": str(models_dir / "exit_ratio_p20.txt"),
-            "exit_ratio_p50": str(models_dir / "exit_ratio_p50.txt"),
-            "exit_ratio_p80": str(models_dir / "exit_ratio_p80.txt"),
+            "fix_prob_xgb": _portable_path(xgb_model_path),
+            "platt_calibrator": _portable_path(calibrator_path),
+            "exit_ratio_p20": _portable_path(models_dir / "exit_ratio_p20.txt"),
+            "exit_ratio_p50": _portable_path(models_dir / "exit_ratio_p50.txt"),
+            "exit_ratio_p80": _portable_path(models_dir / "exit_ratio_p80.txt"),
         },
     }
 
